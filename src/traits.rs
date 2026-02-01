@@ -20,7 +20,7 @@ pub trait TextGenerationService: ModelSelection {
         display_name: &str,
         key_prefix: &str,
         requests: Vec<AgentTextRequest>,
-    ) -> impl Future<Output = ClientResult<Vec<AgentTextResponse>>>;
+    ) -> impl Future<Output = ClientResult<Vec<Option<AgentTextResponse>>>>;
 }
 
 pub trait ImageGenerationService: ModelSelection {

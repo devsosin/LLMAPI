@@ -62,7 +62,7 @@ impl<'a> TextGenerationService for AuthedGeminiAPI<'a> {
         display_name: &str,
         key_prefix: &str,
         requests: Vec<AgentTextRequest>,
-    ) -> ClientResult<Vec<AgentTextResponse>> {
+    ) -> ClientResult<Vec<Option<AgentTextResponse>>> {
         if !model.check_thinking(&requests[0].thinking) {
             return Err(ClientError::ValidationError("Thinking Config".into()));
         };
@@ -80,7 +80,7 @@ impl<'a> TextGenerationService for AuthedGeminiAPI<'a> {
             .await?;
 
         let batch_name = response.get_name();
-        // println!("Batch Name: {}", batch_name);
+        println!("Batch Name: {}", batch_name);
 
         loop {
             if let Ok(r) = self
@@ -92,7 +92,7 @@ impl<'a> TextGenerationService for AuthedGeminiAPI<'a> {
             {
                 if let Some(done) = r.get_done() {
                     if *done {
-                        // println!("Gemini Batch Response: {:?}", r);
+                        println!("Gemini Batch Response: {:?}", r);
                         return Ok(r.get_responses());
                     }
                 }

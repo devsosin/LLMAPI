@@ -75,8 +75,15 @@ pub struct InlinedResponse {
 
 #[derive(Deserialize, Debug)]
 pub struct InlineResponse {
-    response: ResponseCandidate,
+    response: Option<ResponseCandidate>,
     metadata: KeyMetadata,
+    error: Option<BatchError>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct BatchError {
+    code: String,
+    message: String,
 }
 
 #[derive(Deserialize, Debug)]
@@ -100,18 +107,21 @@ impl GeminiBatchResponse {
         &self.done
     }
 
-    pub fn get_responses(&self) -> Vec<AgentTextResponse> {
+    pub fn get_responses(&self) -> Vec<Option<AgentTextResponse>> {
         self.response
             .as_ref()
             .unwrap()
             .inlined_responses
             .inlined_responses
             .iter()
-            .map(|r| {
-                let response_id = &r.response.response_id;
-                let content = r.response.candidates.last().unwrap().content.get_text();
+            .map(|r| match &r.response {
+                Some(r) => {
+                    let response_id = &r.response_id;
+                    let content = r.candidates.last().unwrap().content.get_text();
 
-                AgentTextResponse::new(response_id, content.into())
+                    Some(AgentTextResponse::new(response_id, content.into()))
+                }
+                None => None,
             })
             .collect()
     }
