@@ -82,7 +82,7 @@ pub struct InlineResponse {
 
 #[derive(Deserialize, Debug)]
 pub struct BatchError {
-    code: String,
+    code: i64,
     message: String,
 }
 
