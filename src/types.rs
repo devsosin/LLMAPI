@@ -22,8 +22,8 @@ impl From<String> for LLMProvider {
 #[derive(PartialEq, Eq)]
 pub enum Thinking {
     High,
-    Low,
     Medium,
+    Low,
     Minimal,
 }
 
