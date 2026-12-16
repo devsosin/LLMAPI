@@ -10,8 +10,14 @@
 
 mod client;
 mod error;
+#[cfg(any(feature = "openai", feature = "anthropic", feature = "gemini"))]
+#[allow(dead_code)] // each adapter feature uses a subset
+mod http;
 mod key;
 mod mock;
+mod models;
+#[cfg(feature = "openai")]
+mod openai;
 mod request;
 mod response;
 mod types;
@@ -25,6 +31,9 @@ pub use client::LlmClient;
 pub use error::LlmError;
 pub use key::ApiKey;
 pub use mock::MockClient;
+pub use models::TierModels;
+#[cfg(feature = "openai")]
+pub use openai::OpenAiClient;
 pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking};
 pub use response::{FinishReason, LlmResponse, Usage};
 pub use types::{ModelId, Provider, Tier};
