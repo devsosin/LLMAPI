@@ -49,6 +49,21 @@ pub struct UsageRecord {
     pub mode: Mode,
     /// Seconds since the Unix epoch (UTC) when the call finished.
     pub at_unix_secs: u64,
+    /// Set when the tier's fallback was tried after the primary failed.
+    pub fallback: Option<FallbackNote>,
+}
+
+/// A call that went to the fallback. When it answered, `provider`/`model` of the record are the
+/// fallback's; when both failed the outcome is `Error("fallback_failed")` and `provider`/`model`
+/// are the primary target (from the hint).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FallbackNote {
+    pub primary_provider: Option<Provider>,
+    pub primary_model: Option<ModelId>,
+    /// [`LlmError::kind`] of the primary failure (what a circuit breaker counts).
+    pub primary_error: &'static str,
+    /// [`LlmError::kind`] of the fallback failure; `None` when the fallback answered.
+    pub fallback_error: Option<&'static str>,
 }
 
 /// Sink for usage records. Must not block for long: it runs on the call path.
@@ -238,14 +253,32 @@ impl<C: LlmClient> LlmClient for MeteredClient<C> {
                     outcome: Outcome::Ok,
                     mode: self.mode,
                     at_unix_secs,
+                    fallback: r.fallback.as_ref().map(|f| FallbackNote {
+                        primary_provider: Some(f.primary_provider),
+                        primary_model: Some(f.primary_model.clone()),
+                        primary_error: f.primary_error.kind(),
+                        fallback_error: None,
+                    }),
                 }
             }
             Err(e) => {
                 let target = self.hint.as_ref().and_then(|h| h(tier));
+                let provider = target.as_ref().map(|t| t.0);
+                let model = target.map(|t| t.1);
+                let fallback = match e {
+                    LlmError::FallbackFailed { primary, fallback } => Some(FallbackNote {
+                        primary_provider: provider,
+                        primary_model: model.clone(),
+                        primary_error: primary.kind(),
+                        fallback_error: Some(fallback.kind()),
+                    }),
+                    _ => None,
+                };
                 UsageRecord {
                     tier,
-                    provider: target.as_ref().map(|t| t.0),
-                    model: target.map(|t| t.1),
+                    provider,
+                    model,
+                    fallback,
                     prompt_version,
                     prompt_hash: hash,
                     usage: Usage::default(),

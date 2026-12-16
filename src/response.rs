@@ -65,6 +65,17 @@ pub struct LlmResponse {
     pub response_id: Option<String>,
     pub finish_reason: FinishReason,
     pub prompt_version: Option<String>,
+    /// Set when the primary provider failed and the tier's fallback served this answer:
+    /// `provider`/`model` above are the fallback's, this says what failed first.
+    pub fallback: Option<FallbackInfo>,
+}
+
+/// Why a response came from the fallback instead of the primary target.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FallbackInfo {
+    pub primary_provider: Provider,
+    pub primary_model: ModelId,
+    pub primary_error: LlmError,
 }
 
 impl LlmResponse {

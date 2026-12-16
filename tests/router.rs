@@ -219,3 +219,47 @@ async fn from_config_builds_a_working_adapter_from_env_key() {
     let e = r.complete(req(Tier::World)).await.unwrap_err();
     assert!(matches!(e, LlmError::Network(_)), "{e:?}");
 }
+
+const FALLBACK_CFG: &str =
+    "[tiers.world]\nprovider='openai'\nmodel='m1'\nfallback={provider='anthropic',model='m2'}";
+
+#[tokio::test]
+async fn fallback_answer_says_it_was_a_fallback_and_why() {
+    let (a, b) = mocks();
+    a.push_error(LlmError::Timeout);
+    b.push_text("backup");
+    let res = router(FALLBACK_CFG, &a, &b)
+        .complete(req(Tier::World))
+        .await
+        .unwrap();
+    let info = res.fallback.expect("fallback info");
+    assert_eq!(info.primary_provider, Provider::OpenAi);
+    assert_eq!(info.primary_model.as_str(), "m1");
+    assert_eq!(info.primary_error, LlmError::Timeout);
+}
+
+#[tokio::test]
+async fn primary_answer_has_no_fallback_info() {
+    let (a, b) = mocks();
+    a.push_text("main");
+    let res = router(FALLBACK_CFG, &a, &b)
+        .complete(req(Tier::World))
+        .await
+        .unwrap();
+    assert!(res.fallback.is_none());
+}
+
+#[tokio::test]
+async fn both_failing_keeps_the_primary_error() {
+    let (a, b) = mocks();
+    a.push_error(LlmError::Server("boom".into()));
+    b.push_error(LlmError::Timeout);
+    let e = router(FALLBACK_CFG, &a, &b)
+        .complete(req(Tier::World))
+        .await
+        .unwrap_err();
+    assert_eq!(e.kind(), "fallback_failed");
+    assert!(e.is_retryable());
+    assert_eq!(e.primary_error(), &LlmError::Server("boom".into()));
+    assert!(e.to_string().contains("boom"));
+}

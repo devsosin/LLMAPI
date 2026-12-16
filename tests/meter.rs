@@ -20,6 +20,7 @@ fn response(model: &str, usage: Usage) -> LlmResponse {
         response_id: None,
         finish_reason: FinishReason::Stop,
         prompt_version: None,
+        fallback: None,
     }
 }
 
@@ -192,6 +193,7 @@ fn memory_meter_sums_across_days_and_resets() {
         provider: Some(Provider::OpenAi),
         model: Some("m".into()),
         prompt_version: None,
+        fallback: None,
         prompt_hash: String::new(),
         usage: usage(10, 0, 5, 0),
         cost_micro_usd: Some(100),
@@ -227,4 +229,49 @@ impl Meter for Collect {
     fn record(&self, r: &UsageRecord) {
         self.0.lock().unwrap().push(r.clone());
     }
+}
+
+#[tokio::test]
+async fn fallback_calls_are_marked_in_records() {
+    use llmapi::{FallbackInfo, FallbackNote};
+    let sink = Arc::new(Collect::default());
+    let mock = MockClient::new();
+    let mut ok = response("m2", usage(10, 5, 0, 0));
+    ok.provider = Provider::Anthropic;
+    ok.fallback = Some(FallbackInfo {
+        primary_provider: Provider::OpenAi,
+        primary_model: "m1".into(),
+        primary_error: LlmError::Timeout,
+    });
+    mock.push(Ok(ok));
+    mock.push_error(LlmError::FallbackFailed {
+        primary: Box::new(LlmError::Server("x".into())),
+        fallback: Box::new(LlmError::Auth("y".into())),
+    });
+    let c = MeteredClient::new(mock, Mode::Live, prices())
+        .with_sink(sink.clone())
+        .with_target_hint(|_| Some((Provider::OpenAi, "m1".into())));
+    c.complete(LlmRequest::new(Tier::Chief).user("a"))
+        .await
+        .unwrap();
+    c.complete(LlmRequest::new(Tier::Chief).user("b"))
+        .await
+        .unwrap_err();
+    let recs = sink.0.lock().unwrap();
+    assert_eq!(
+        recs[0].fallback,
+        Some(FallbackNote {
+            primary_provider: Some(Provider::OpenAi),
+            primary_model: Some("m1".into()),
+            primary_error: "timeout",
+            fallback_error: None,
+        })
+    );
+    assert_eq!(recs[0].provider, Some(Provider::Anthropic));
+    assert_eq!(recs[1].outcome, Outcome::Error("fallback_failed"));
+    let n = recs[1].fallback.as_ref().unwrap();
+    assert_eq!(
+        (n.primary_error, n.fallback_error),
+        ("server", Some("auth"))
+    );
 }

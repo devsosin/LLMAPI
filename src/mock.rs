@@ -114,6 +114,7 @@ fn answer(text: String, usage: Usage) -> LlmResponse {
         response_id: None,
         finish_reason: FinishReason::Stop,
         prompt_version: None,
+        fallback: None,
     }
 }
 
