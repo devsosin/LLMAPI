@@ -1,0 +1,121 @@
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::Tier;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    User,
+    Assistant,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    pub role: Role,
+    pub content: String,
+}
+
+/// Provider-neutral reasoning effort. Adapters map it to the closest supported value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Thinking {
+    Minimal,
+    Low,
+    Medium,
+    High,
+}
+
+/// JSON Schema the answer must follow (structured output).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JsonSchema {
+    /// Identifier some providers require (letters, digits, `_`, `-`).
+    pub name: String,
+    pub schema: Value,
+}
+
+impl JsonSchema {
+    pub fn new(name: impl Into<String>, schema: Value) -> Self {
+        Self {
+            name: name.into(),
+            schema,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LlmRequest {
+    pub tier: Tier,
+    pub system: Option<String>,
+    pub messages: Vec<Message>,
+    pub json_schema: Option<JsonSchema>,
+    pub max_output_tokens: Option<u32>,
+    pub thinking: Option<Thinking>,
+    /// Per-call deadline; `None` uses the client default.
+    pub timeout: Option<Duration>,
+    /// Caller's prompt version label, echoed back on the response for logs and replay keys.
+    pub prompt_version: Option<String>,
+}
+
+impl LlmRequest {
+    pub fn new(tier: Tier) -> Self {
+        Self {
+            tier,
+            system: None,
+            messages: Vec::new(),
+            json_schema: None,
+            max_output_tokens: None,
+            thinking: None,
+            timeout: None,
+            prompt_version: None,
+        }
+    }
+
+    pub fn system(mut self, text: impl Into<String>) -> Self {
+        self.system = Some(text.into());
+        self
+    }
+
+    pub fn user(mut self, text: impl Into<String>) -> Self {
+        self.messages.push(Message {
+            role: Role::User,
+            content: text.into(),
+        });
+        self
+    }
+
+    pub fn assistant(mut self, text: impl Into<String>) -> Self {
+        self.messages.push(Message {
+            role: Role::Assistant,
+            content: text.into(),
+        });
+        self
+    }
+
+    pub fn json_schema(mut self, schema: JsonSchema) -> Self {
+        self.json_schema = Some(schema);
+        self
+    }
+
+    pub fn max_output_tokens(mut self, n: u32) -> Self {
+        self.max_output_tokens = Some(n);
+        self
+    }
+
+    pub fn thinking(mut self, thinking: Thinking) -> Self {
+        self.thinking = Some(thinking);
+        self
+    }
+
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
+    pub fn prompt_version(mut self, version: impl Into<String>) -> Self {
+        self.prompt_version = Some(version.into());
+        self
+    }
+}

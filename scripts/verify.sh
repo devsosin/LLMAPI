@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 cargo fmt --check
 
-combos=("" "gpt" "gemini" "gpt,gemini")
+combos=("" "openai" "anthropic" "gemini" "gpt" "openai,anthropic,gemini,gpt")
 for f in "${combos[@]}"; do
   label="${f:-<none>}"
   echo "== features: $label"

@@ -1,10 +1,11 @@
+#![allow(deprecated)]
 #[cfg(test)]
 #[cfg(feature = "gemini")]
 mod test {
     use std::env;
 
     use dotenv::dotenv;
-    use llm::{
+    use llmapi::legacy::{
         LLMAPI,
         gemini::models::GeminiModel,
         traits::TextGenerationService,

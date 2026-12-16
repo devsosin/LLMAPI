@@ -1,4 +1,4 @@
-use crate::{
+use crate::legacy::{
     AuthedGPTAPI,
     errors::ClientError,
     gpt::{

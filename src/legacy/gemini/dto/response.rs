@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use crate::{
+use crate::legacy::{
     gemini::{models::GeminiModel, types::Content},
     types::AgentTextResponse,
 };

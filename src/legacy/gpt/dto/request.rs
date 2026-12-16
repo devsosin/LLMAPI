@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::{gpt::models::GptModel, types::Thinking};
+use crate::legacy::{gpt::models::GptModel, types::Thinking};
 
 #[derive(Serialize)]
 pub struct GptRequestBody {

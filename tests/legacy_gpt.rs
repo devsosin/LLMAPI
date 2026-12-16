@@ -1,10 +1,11 @@
+#![allow(deprecated)]
 #[cfg(test)]
 #[cfg(feature = "gpt")]
 mod test {
     use std::env;
 
     use dotenv::dotenv;
-    use llm::{
+    use llmapi::legacy::{
         LLMAPI, gpt::models::GptModel, traits::TextGenerationService, types::AgentTextRequest,
     };
 
@@ -21,7 +22,7 @@ mod test {
         let request = AgentTextRequest::new(
             "You Are a Helpful Bot",
             "hello gpt !",
-            llm::types::Thinking::Minimal,
+            llmapi::legacy::types::Thinking::Minimal,
         );
         let result = api
             .generate_text(GptModel::Gpt4_1Nano, request)

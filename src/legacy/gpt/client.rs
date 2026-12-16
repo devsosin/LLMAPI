@@ -2,7 +2,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AuthedGPTAPI, client::parse_body, types::ClientResult};
+use crate::legacy::{AuthedGPTAPI, client::parse_body, types::ClientResult};
 
 impl<'a> AuthedGPTAPI<'a> {
     pub async fn send<T: Serialize, U: for<'de> Deserialize<'de> + fmt::Debug>(

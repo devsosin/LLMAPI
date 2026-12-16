@@ -1,112 +1,99 @@
-use serde::Deserialize;
+use core::fmt;
 
-use crate::errors::ClientError;
+use serde::{Deserialize, Serialize};
 
-pub type ClientResult<T> = Result<T, ClientError>;
+/// Call tier. The caller maps each tier to a provider and model by configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tier {
+    /// Frontier model: world-level decisions.
+    World,
+    /// Next-class model: chief / regional decisions.
+    Chief,
+    /// Small model: NPC lines and high-volume calls.
+    Npc,
+}
 
-pub enum LLMProvider {
-    Gpt,
+impl Tier {
+    pub const ALL: [Tier; 3] = [Tier::World, Tier::Chief, Tier::Npc];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Tier::World => "world",
+            Tier::Chief => "chief",
+            Tier::Npc => "npc",
+        }
+    }
+}
+
+impl fmt::Display for Tier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Provider {
+    OpenAi,
     Gemini,
+    Anthropic,
 }
 
-impl From<String> for LLMProvider {
+impl Provider {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Provider::OpenAi => "openai",
+            Provider::Gemini => "gemini",
+            Provider::Anthropic => "anthropic",
+        }
+    }
+
+    /// Conventional environment variable that holds this provider's key.
+    pub fn env_var(self) -> &'static str {
+        match self {
+            Provider::OpenAi => "OPENAI_API_KEY",
+            Provider::Gemini => "GOOGLE_API_KEY",
+            Provider::Anthropic => "ANTHROPIC_API_KEY",
+        }
+    }
+}
+
+impl fmt::Display for Provider {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Provider model name as a plain string, so a new model needs a config change, not a code change.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ModelId(String);
+
+impl ModelId {
+    pub fn new(id: impl Into<String>) -> Self {
+        Self(id.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for ModelId {
+    fn from(s: &str) -> Self {
+        Self(s.to_owned())
+    }
+}
+
+impl From<String> for ModelId {
     fn from(s: String) -> Self {
-        match s.to_lowercase().as_str() {
-            "gpt" => Self::Gpt,
-            "gemini" => Self::Gemini,
-            _ => Self::Gpt,
-        }
+        Self(s)
     }
 }
 
-#[derive(PartialEq, Eq)]
-pub enum Thinking {
-    High,
-    Medium,
-    Low,
-    Minimal,
-}
-
-pub struct AgentTextRequest {
-    pub instruction: String,
-    pub input: String,
-    pub thinking: Thinking,
-}
-
-impl AgentTextRequest {
-    pub fn new(instruction: &str, input: &str, thinking: Thinking) -> Self {
-        Self {
-            instruction: instruction.into(),
-            input: input.into(),
-            thinking,
-        }
+impl fmt::Display for ModelId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }
-
-// TODO: String or byte like array? (Image)
-#[derive(Debug)]
-pub struct AgentTextResponse {
-    response_id: String,
-    content: String,
-}
-
-impl AgentTextResponse {
-    pub fn new(response_id: &str, content: &str) -> Self {
-        Self {
-            response_id: response_id.into(),
-            content: content.into(),
-        }
-    }
-
-    pub fn get_response_id(&self) -> &str {
-        &self.response_id
-    }
-
-    pub fn get_content(&self) -> &str {
-        &self.content
-    }
-}
-
-#[derive(Deserialize)]
-pub struct ErrorResponse {
-    error: ErrorDetail,
-}
-
-#[derive(Deserialize)]
-pub struct ErrorDetail {
-    message: String,
-    // #[serde(rename(deserialize = "type"))]
-    // error_type: String,
-    // param: String,
-    // code: String,
-}
-
-impl ErrorResponse {
-    pub fn get_message(&self) -> &str {
-        &self.error.message
-    }
-}
-
-// Gemini Error Response
-// {
-//   "error": {
-//     "code": 400,
-//     "message": "API key not valid. Please pass a valid API key.",
-//     "status": "INVALID_ARGUMENT",
-//     "details": [
-//       {
-//         "@type": "type.googleapis.com/google.rpc.ErrorInfo",
-//         "reason": "API_KEY_INVALID",
-//         "domain": "googleapis.com",
-//         "metadata": {
-//           "service": "generativelanguage.googleapis.com"
-//         }
-//       },
-//       {
-//         "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
-//         "locale": "en-US",
-//         "message": "API key not valid. Please pass a valid API key."
-//       }
-//     ]
-//   }
-// }

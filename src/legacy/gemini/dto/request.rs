@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::{
+use crate::legacy::{
     gemini::types::{Content, Part},
     types::{AgentTextRequest, Thinking},
 };
