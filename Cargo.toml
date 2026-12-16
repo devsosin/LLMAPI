@@ -1,6 +1,7 @@
 [package]
 name = "llmapi"
 version = "0.1.0"
+license = "MIT"
 edition = "2024"
 description = "Provider-agnostic async LLM client (OpenAI Responses, Gemini, Claude) with tiers, structured output and token usage"
 repository = "https://github.com/devsosin/LLMAPI"
