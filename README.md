@@ -6,8 +6,7 @@ License: MIT.
 
 ## Status
 
-- Core API (`LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `MockClient`) is in place.
-- Provider adapters for OpenAI Responses (`openai`), Claude (`anthropic`) and Gemini (`gemini`) are being rebuilt on this API (issues #3–#5). Their cargo features exist already but are empty.
+- `v0.1.x` is usable: core API (`LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`), the OpenAI Responses (`openai`), Claude (`anthropic`) and Gemini (`gemini`) adapters, the tier `Router`, metering (`MeteredClient`), `RecordReplayClient` and `MockClient`.
 - The old pre-0.1 API lives under `llmapi::legacy` and is deprecated.
 
 ## Install (git tag)
@@ -16,7 +15,7 @@ License: MIT.
 llmapi = { git = "https://github.com/devsosin/LLMAPI", tag = "v0.1.0", default-features = false, features = ["openai", "gemini", "anthropic"] }
 ```
 
-Tags are published after the adapters work (see Versioning).
+Pin the latest `v0.1.x` tag; see `CHANGELOG.md` for what each tag changes.
 
 ## Usage
 
@@ -58,7 +57,7 @@ let client: Arc<dyn LlmClient> = Arc::new(router);
 
 ### Mock, record and replay
 
-- `MockClient::new()` is scripted (`push_text`, `push_error`). `MockClient::deterministic()` answers from the request hash when the queue is empty (`mock:<hash8>`, or `{"mock":"<hash8>"}` when a schema is set) and offers `with_delay`, `with_error`, `with_malformed_output`.
+- `MockClient::new()` is scripted (`push_text`, `push_error`). `MockClient::deterministic()` answers from the request hash when the queue is empty (`mock:<hash8>`; when a schema is set, the smallest JSON that satisfies it: required properties only, `minItems`, `enum`/`const`, `minimum`, `minLength`, local `$ref`, first `oneOf`/`anyOf`) and offers `with_delay`, `with_error`, `with_malformed_output`.
 - `RecordReplayClient::new(inner, dir, mode)` with `ReplayMode::{Record, Replay, Passthrough}`. **Replay** reads `<dir>/<key>.json` only, never calls `inner`, and returns `LlmError::NoRecording` (naming the key) when the snapshot is missing. **Record** serves an existing snapshot, otherwise calls `inner` once and saves the answer (`overwrite(true)` re-records). Failed calls are never saved. Snapshots hold response text, usage, latency, finish reason, tier/provider/model and `prompt_version`; no prompt text, headers or keys.
 - The key is `request_key(...)`: SHA-256 of provider, model, `prompt_version`, system, messages, schema, thinking and `max_output_tokens` with sorted JSON keys (not timeout, tier or any key/header). Pass `with_target(|t| router.configured_target(t))` so provider and model are part of the key even when no API key is present.
 - `RecordReplayClient::from_env(inner, lookup)` reads `LLM_REPLAY_MODE` (`record|replay|passthrough`) and `LLM_REPLAY_DIR`; unset means `None`, so recording never switches on by itself.
@@ -89,4 +88,4 @@ Live-call tests are `#[ignore]` and run by hand (record runs only).
 ## Versioning
 
 - `0.x`: a public API change bumps the minor version. Consumers pin a git tag; upgrading is one tag change.
-- Plan: `v0.1.0` after the adapters (#3–#5) and tier router (#6) are merged and replay tests (#8) pass; this is the first version the server consumes. Changes are listed in `CHANGELOG.md`.
+- `v0.1.0` was the first version the server consumes (adapters, tier router, metering, replay). Changes per tag are listed in `CHANGELOG.md`.

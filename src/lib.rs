@@ -22,6 +22,7 @@ mod http;
 mod key;
 mod meter;
 mod mock;
+mod mock_schema;
 mod models;
 #[cfg(feature = "openai")]
 mod openai;
