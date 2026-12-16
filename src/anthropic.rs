@@ -80,7 +80,7 @@ impl LlmClient for AnthropicClient {
                     ("anthropic-version", API_VERSION),
                 ],
                 &body,
-                req.timeout,
+                req.effective_timeout(),
             )
             .await?;
         let mut resp = parse_response(&text)?;
@@ -198,18 +198,13 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
         })
         .unwrap_or_default();
 
-    Ok(LlmResponse {
+    Ok(LlmResponse::parsed(
+        Provider::Anthropic,
         text,
         usage,
-        latency: Duration::ZERO,
-        tier: crate::Tier::World,
-        provider: Provider::Anthropic,
-        model: crate::ModelId::new(""),
-        response_id: raw.id,
+        raw.id,
         finish_reason,
-        prompt_version: None,
-        fallback: None,
-    })
+    ))
 }
 
 #[cfg(test)]

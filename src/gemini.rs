@@ -66,7 +66,7 @@ impl LlmClient for GeminiClient {
                 &path,
                 &[("x-goog-api-key", self.key.expose())],
                 &body,
-                req.timeout,
+                req.effective_timeout(),
             )
             .await?;
         let mut resp = parse_response(&text)?;
@@ -225,18 +225,13 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
         })
         .unwrap_or_default();
 
-    Ok(LlmResponse {
+    Ok(LlmResponse::parsed(
+        Provider::Gemini,
         text,
         usage,
-        latency: Duration::ZERO,
-        tier: crate::Tier::World,
-        provider: Provider::Gemini,
-        model: crate::ModelId::new(""),
-        response_id: raw.response_id,
+        raw.response_id,
         finish_reason,
-        prompt_version: None,
-        fallback: None,
-    })
+    ))
 }
 
 #[cfg(test)]
