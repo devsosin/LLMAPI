@@ -87,6 +87,29 @@ pub struct FallbackInfo {
 }
 
 impl LlmResponse {
+    /// Response as an adapter builds it: `tier`, `model`, `latency` and `prompt_version` are
+    /// filled by the adapter's `complete` after parsing.
+    pub(crate) fn parsed(
+        provider: Provider,
+        text: String,
+        usage: Usage,
+        response_id: Option<String>,
+        finish_reason: FinishReason,
+    ) -> Self {
+        Self {
+            text,
+            usage,
+            latency: Duration::ZERO,
+            tier: Tier::World,
+            provider,
+            model: ModelId::new(""),
+            response_id,
+            finish_reason,
+            prompt_version: None,
+            fallback: None,
+        }
+    }
+
     /// Parses `text` as JSON into `T`. Fails with [`LlmError::Parse`] (message without the body).
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, LlmError> {
         serde_json::from_str(&self.text).map_err(|e| LlmError::Parse(e.to_string()))

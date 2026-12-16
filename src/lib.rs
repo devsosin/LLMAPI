@@ -33,11 +33,6 @@ mod response;
 mod router;
 mod types;
 
-#[deprecated(
-    note = "pre-0.1 API; use `LlmClient`. Removed after the adapters are rebuilt (LLM-3..5)"
-)]
-pub mod legacy;
-
 #[cfg(feature = "anthropic")]
 pub use anthropic::AnthropicClient;
 pub use client::LlmClient;

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Removed the deprecated `llmapi::legacy` module and the `gpt` feature (the server only uses `openai`, `gemini`, `anthropic`); `dotenv` dev-dependency dropped. Breaking for anyone on `legacy`: pin v0.1.x.
+- `LlmRequest::deadline(Instant)`: absolute deadline; each adapter call uses the smaller of `timeout` and the time left, so a fallback attempt only gets what remains. A passed deadline fails with `LlmError::Timeout`.
+- `reqwest` is now an optional dependency pulled in by the adapter features only.
+- Internal: one `LlmResponse` constructor for the adapters and the mock.
 - `MockClient::deterministic()` now answers a request with a JSON schema with the smallest JSON that satisfies the schema (was `{"mock":"<hash8>"}`).
 - README and CHANGELOG describe v0.1.x usage.
 - Fallback visibility: `LlmResponse.fallback` (`FallbackInfo`: primary provider, model, error) and `UsageRecord.fallback` (`FallbackNote`). When the fallback also fails the Router returns `LlmError::FallbackFailed { primary, fallback }` (kind `fallback_failed`; `primary_error()` for circuit breakers). New struct fields and an error variant: minor bump.

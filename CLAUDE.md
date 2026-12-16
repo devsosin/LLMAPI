@@ -5,7 +5,7 @@ Provider-agnostic async LLM client used by living-world-server (`crates/ai-clien
 ## Stack
 
 - Rust edition 2024, crate `llmapi`, `tokio` + `reqwest` 0.12 + `serde`.
-- Provider adapters are cargo features `openai`, `anthropic`, `gemini` (no default features). The adapters land in issues #3–#5; until then the features are empty. `gpt` is the deprecated pre-0.1 adapter.
+- Provider adapters are cargo features `openai`, `anthropic`, `gemini` (no default features).
 - Tiers: World = frontier, Chief = next, NPC = small. Models are plain `ModelId` strings set by config, never enums.
 
 ## Structure
@@ -19,8 +19,7 @@ src/error.rs      # LlmError (classified, is_retryable, from_status)
 src/types.rs      # Tier, Provider, ModelId
 src/key.rs        # ApiKey (redacted Debug, from_env)
 src/mock.rs       # MockClient (scripted results, records requests)
-src/legacy/       # deprecated pre-0.1 API (LLMAPI, AuthedGPTAPI, AuthedGeminiAPI)
-tests/api.rs      # keyless tests; tests/legacy_*.rs are #[ignore] live calls
+tests/api.rs      # keyless tests (adapters: tests/{openai,anthropic,gemini}.rs against mock servers)
 ```
 
 ## Commands

@@ -8,7 +8,7 @@ repository = "https://github.com/devsosin/LLMAPI"
 
 [dependencies]
 async-trait = "0.1"
-reqwest = { version = "0.12.24", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12.24", default-features = false, features = ["json", "rustls-tls"], optional = true }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 sha2 = "0.11.3"
@@ -17,14 +17,11 @@ tokio = { version = "1.48.0", features = ["time"] }
 toml = "1.2.3"
 
 [dev-dependencies]
-dotenv = "0.15.0"
 tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "sync"] }
 
 [features]
 # Provider adapters (rebuilt on `LlmClient` in LLM-3..5; the features exist so
 # consumers can already pin them).
-openai = []
-anthropic = []
-gemini = []
-# Deprecated pre-0.1 API under `llmapi::legacy`.
-gpt = []
+openai = ["dep:reqwest"]
+anthropic = ["dep:reqwest"]
+gemini = ["dep:reqwest"]
