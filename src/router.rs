@@ -4,8 +4,8 @@
 use std::{collections::HashMap, fmt, sync::Arc};
 
 use crate::{
-    LlmClient, LlmError, LlmRequest, LlmResponse, ModelId, Provider, RouterConfig, Tier,
-    config::TierConfig,
+    FallbackInfo, LlmClient, LlmError, LlmRequest, LlmResponse, ModelId, Provider, RouterConfig,
+    Tier, config::TierConfig,
 };
 
 /// Whether a tier can be served right now.
@@ -169,12 +169,33 @@ impl LlmClient for Router {
         match (primary, backup) {
             (Ok(p), Some(Ok(b))) => match p.complete(req.clone()).await {
                 Err(e) if e.is_retryable() || matches!(e, LlmError::Auth(_)) => {
-                    b.complete(req).await
+                    match b.complete(req).await {
+                        Ok(mut res) => {
+                            res.fallback = Some(FallbackInfo {
+                                primary_provider: t.provider,
+                                primary_model: t.model.clone(),
+                                primary_error: e,
+                            });
+                            Ok(res)
+                        }
+                        Err(fallback) => Err(LlmError::FallbackFailed {
+                            primary: Box::new(e),
+                            fallback: Box::new(fallback),
+                        }),
+                    }
                 }
                 other => other,
             },
             (Ok(p), _) => p.complete(req).await,
-            (Err(_), Some(Ok(b))) => b.complete(req).await,
+            // primary has no usable client: the backup serves, and the record says why
+            (Err(reason), Some(Ok(b))) => b.complete(req).await.map(|mut res| {
+                res.fallback = Some(FallbackInfo {
+                    primary_provider: t.provider,
+                    primary_model: t.model.clone(),
+                    primary_error: LlmError::Unavailable(reason),
+                });
+                res
+            }),
             (Err(reason), _) => Err(LlmError::Unavailable(format!("tier {tier}: {reason}"))),
         }
     }

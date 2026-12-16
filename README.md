@@ -66,6 +66,7 @@ let client: Arc<dyn LlmClient> = Arc::new(router);
 - Wrap in `MeteredClient::new(client, replay.metering_mode(), prices)` to meter replayed calls at cost 0 with a live estimate.
 - **Tiers**: `World` (frontier), `Chief` (next), `Npc` (small). The caller maps each tier to a provider and a `ModelId` string by configuration, so a new model needs no code change.
 - **Errors**: `LlmError` is classified (`Auth`, `RateLimited{retry_after}`, `Timeout`, `InvalidRequest`, `Refused`, `Filtered`, `Server`, `Parse`, `Network`, `Config`); `is_retryable()` tells whether a retry can help. The crate never retries by itself: retries, budget and circuit breaking are the server's policy.
+- **Fallback**: on a retryable or auth error the Router tries the tier fallback once. A fallback answer has `response.fallback = Some(FallbackInfo{..})` and its `UsageRecord.fallback` is set. If both fail the error is `LlmError::FallbackFailed`; `err.primary_error()` is the primary provider error (count that for a circuit breaker).
 - **Tests**: use `MockClient` (scripted results, records requests). Tests never call real APIs.
 
 ## Environment variables

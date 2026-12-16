@@ -207,6 +207,7 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
         response_id: raw.id,
         finish_reason,
         prompt_version: None,
+        fallback: None,
     })
 }
 
