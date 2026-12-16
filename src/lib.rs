@@ -15,14 +15,17 @@ mod config;
 mod error;
 #[cfg(feature = "gemini")]
 mod gemini;
+mod hash;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "gemini"))]
 #[allow(dead_code)] // each adapter feature uses a subset
 mod http;
 mod key;
+mod meter;
 mod mock;
 mod models;
 #[cfg(feature = "openai")]
 mod openai;
+mod price;
 mod request;
 mod response;
 mod router;
@@ -41,10 +44,14 @@ pub use error::LlmError;
 #[cfg(feature = "gemini")]
 pub use gemini::GeminiClient;
 pub use key::ApiKey;
+pub use meter::{
+    MemoryMeter, Meter, MeterSnapshot, MeteredClient, Mode, Outcome, Totals, UsageRecord,
+};
 pub use mock::MockClient;
 pub use models::TierModels;
 #[cfg(feature = "openai")]
 pub use openai::OpenAiClient;
+pub use price::{ModelPrice, PriceTable};
 pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking};
 pub use response::{FinishReason, LlmResponse, Usage};
 pub use router::{Router, TierStatus};

@@ -64,3 +64,22 @@ impl LlmError {
 fn truncate(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
 }
+
+impl LlmError {
+    /// Short stable name of the class (for metrics and logs).
+    pub fn kind(&self) -> &'static str {
+        match self {
+            LlmError::Auth(_) => "auth",
+            LlmError::RateLimited { .. } => "rate_limited",
+            LlmError::Timeout => "timeout",
+            LlmError::InvalidRequest(_) => "invalid_request",
+            LlmError::Refused(_) => "refused",
+            LlmError::Filtered(_) => "filtered",
+            LlmError::Server(_) => "server",
+            LlmError::Parse(_) => "parse",
+            LlmError::Network(_) => "network",
+            LlmError::Unavailable(_) => "unavailable",
+            LlmError::Config(_) => "config",
+        }
+    }
+}

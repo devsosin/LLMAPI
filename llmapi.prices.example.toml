@@ -1,0 +1,9 @@
+# Example price table. Numbers are PLACEHOLDERS: copy the provider's current price page
+# values and update `as_of`. Unit: micro-USD (1e-6 USD) per million tokens ($3.00/M = 3000000).
+# A model without an entry gets cost = unknown (tokens are still counted).
+as_of = "REPLACE-WITH-DATE"
+
+[models."REPLACE-WITH-FRONTIER-MODEL"]
+input_micro_usd_per_mtok = 5000000
+output_micro_usd_per_mtok = 25000000
+cached_input_micro_usd_per_mtok = 500000   # optional; defaults to the input price

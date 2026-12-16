@@ -191,6 +191,9 @@ impl<F: Fn(&str) -> Arc<dyn LlmClient>> Conformance<F> {
         assert_eq!(r.prompt_version.as_deref(), Some("p1"));
         assert_eq!(r.tier, Tier::World);
         assert!(r.usage.input_tokens > 0 && r.usage.output_tokens > 0);
+        // Usage meaning (see `Usage` docs): cached and reasoning are subsets.
+        assert!(r.usage.cached_input_tokens <= r.usage.input_tokens);
+        assert!(r.usage.reasoning_tokens <= r.usage.output_tokens);
     }
 
     async fn status_mapping(&self) {
@@ -277,7 +280,11 @@ impl<F: Fn(&str) -> Arc<dyn LlmClient>> Conformance<F> {
             .complete(LlmRequest::new(Tier::Npc).user("x"))
             .await
             .expect_err("no model for npc");
-        assert!(matches!(e, LlmError::Config(_)));
+        // adapters answer Config, the Router answers Unavailable; neither may touch the network
+        assert!(
+            matches!(e, LlmError::Config(_) | LlmError::Unavailable(_)),
+            "{e:?}"
+        );
         assert_eq!(
             s.requests().len(),
             1,

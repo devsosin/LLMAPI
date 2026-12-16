@@ -51,6 +51,10 @@ if !router.is_available(Tier::World) { /* run that tier as AI_MODE=off */ }
 let client: Arc<dyn LlmClient> = Arc::new(router);
 ```
 
+### Metering (`MeteredClient`)
+
+`MeteredClient::new(router, Mode::Live, prices)` wraps any `LlmClient` and records one `UsageRecord` per call (tier, provider, model, prompt version and prompt *hash*, tokens, `cost_micro_usd`, latency, outcome, mode), including failed and timed-out calls. Prices come from a `PriceTable` file (`llmapi.prices.example.toml`, micro-USD per million tokens, `as_of` date); a model without a price gets cost `None` and `unpriced_calls` is counted. Replay and mock calls cost 0 and report `estimated_live_cost_micro_usd`. `client.meter().snapshot()` returns totals per tier, model, UTC day and UTC month (also per tier × day/month); `with_sink(Arc<dyn Meter>)` forwards every record to the server's DB or log.
+
 - **Tiers**: `World` (frontier), `Chief` (next), `Npc` (small). The caller maps each tier to a provider and a `ModelId` string by configuration, so a new model needs no code change.
 - **Errors**: `LlmError` is classified (`Auth`, `RateLimited{retry_after}`, `Timeout`, `InvalidRequest`, `Refused`, `Filtered`, `Server`, `Parse`, `Network`, `Config`); `is_retryable()` tells whether a retry can help. The crate never retries by itself: retries, budget and circuit breaking are the server's policy.
 - **Tests**: use `MockClient` (scripted results, records requests). Tests never call real APIs.
