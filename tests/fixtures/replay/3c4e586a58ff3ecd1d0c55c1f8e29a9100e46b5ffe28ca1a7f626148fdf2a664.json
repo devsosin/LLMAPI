@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "key": "3c4e586a58ff3ecd1d0c55c1f8e29a9100e46b5ffe28ca1a7f626148fdf2a664",
+  "meta": {
+    "tier": "world",
+    "provider": "anthropic",
+    "model": "claude-example",
+    "prompt_version": "world-v1"
+  },
+  "response": {
+    "text": "{\"action\":\"rest\"}",
+    "input_tokens": 120,
+    "output_tokens": 30,
+    "cached_input_tokens": 20,
+    "reasoning_tokens": 10,
+    "latency_ms": 850,
+    "finish_reason": "stop"
+  }
+}

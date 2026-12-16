@@ -26,6 +26,7 @@ mod models;
 #[cfg(feature = "openai")]
 mod openai;
 mod price;
+mod replay;
 mod request;
 mod response;
 mod router;
@@ -43,6 +44,7 @@ pub use config::{FallbackConfig, ProviderConfig, RouterConfig, TierConfig};
 pub use error::LlmError;
 #[cfg(feature = "gemini")]
 pub use gemini::GeminiClient;
+pub use hash::request_key;
 pub use key::ApiKey;
 pub use meter::{
     MemoryMeter, Meter, MeterSnapshot, MeteredClient, Mode, Outcome, Totals, UsageRecord,
@@ -52,6 +54,7 @@ pub use models::TierModels;
 #[cfg(feature = "openai")]
 pub use openai::OpenAiClient;
 pub use price::{ModelPrice, PriceTable};
+pub use replay::{RecordReplayClient, ReplayMode};
 pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking};
 pub use response::{FinishReason, LlmResponse, Usage};
 pub use router::{Router, TierStatus};
