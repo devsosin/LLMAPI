@@ -1,0 +1,28 @@
+{
+  "id": "resp_fixture1",
+  "object": "response",
+  "created_at": 1765880000.5,
+  "status": "completed",
+  "model": "fixture-model",
+  "billing": {"payer": "developer"},
+  "output": [
+    {"id": "rs_1", "type": "reasoning", "summary": []},
+    {
+      "id": "msg_1",
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {"type": "output_text", "text": "{\"action\":", "annotations": [], "logprobs": []},
+        {"type": "output_text", "text": "\"rest\"}", "annotations": [{"type": "x"}], "logprobs": []}
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 120,
+    "input_tokens_details": {"cached_tokens": 64},
+    "output_tokens": 40,
+    "output_tokens_details": {"reasoning_tokens": 25},
+    "total_tokens": 160
+  }
+}
