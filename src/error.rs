@@ -27,6 +27,10 @@ pub enum LlmError {
     Parse(String),
     #[error("network error: {0}")]
     Network(String),
+    /// The tier has no usable provider (not configured, key missing, adapter not compiled in).
+    /// The server should run that tier as `AI_MODE=off`. Not retryable.
+    #[error("unavailable: {0}")]
+    Unavailable(String),
     /// Missing key, unknown tier, adapter not compiled in, and similar setup problems.
     #[error("configuration error: {0}")]
     Config(String),
