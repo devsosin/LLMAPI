@@ -268,3 +268,28 @@ async fn regenerate_fixture() {
     let rec = RecordReplayClient::new(mock, FIXTURES, ReplayMode::Record).with_target(target);
     rec.complete(fixture_request()).await.unwrap();
 }
+
+#[tokio::test]
+async fn fallback_info_survives_record_and_replay() {
+    use llmapi::FallbackInfo;
+    let dir = tmp("fallback");
+    let mut resp = recorded_response();
+    resp.fallback = Some(FallbackInfo {
+        primary_provider: Provider::OpenAi,
+        primary_model: "m1".into(),
+        primary_error: LlmError::Timeout,
+    });
+    let mock = MockClient::new();
+    mock.push(Ok(resp));
+    let rec = RecordReplayClient::new(mock, &dir, ReplayMode::Record).with_target(target);
+    rec.complete(fixture_request()).await.unwrap();
+
+    let replay =
+        RecordReplayClient::new(MockClient::new(), &dir, ReplayMode::Replay).with_target(target);
+    let got = replay.complete(fixture_request()).await.unwrap();
+    let f = got.fallback.expect("fallback restored");
+    assert_eq!(f.primary_provider, Provider::OpenAi);
+    assert_eq!(f.primary_model.as_str(), "m1");
+    assert_eq!(f.primary_error.kind(), "timeout");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fallback records (#28): `FallbackNote.fallback_provider`/`fallback_model` (the answering fallback, or from `MeteredClient::with_fallback_hint` when both failed; `Router::configured_fallback` fits), `Totals.fallback_calls`, and replay snapshots keep the fallback info (primary provider, model, error kind; older snapshots still load). New public fields: minor bump.
 - `MockClient::deterministic()` now answers a request with a JSON schema with the smallest JSON that satisfies the schema (was `{"mock":"<hash8>"}`).
 - README and CHANGELOG describe v0.1.x usage.
 - Fallback visibility: `LlmResponse.fallback` (`FallbackInfo`: primary provider, model, error) and `UsageRecord.fallback` (`FallbackNote`). When the fallback also fails the Router returns `LlmError::FallbackFailed { primary, fallback }` (kind `fallback_failed`; `primary_error()` for circuit breakers). New struct fields and an error variant: minor bump.
