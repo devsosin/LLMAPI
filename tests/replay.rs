@@ -46,6 +46,7 @@ fn recorded_response() -> LlmResponse {
         response_id: Some("resp_should_not_be_saved".into()),
         finish_reason: FinishReason::Stop,
         prompt_version: Some("world-v1".into()),
+        fallback: None,
     }
 }
 

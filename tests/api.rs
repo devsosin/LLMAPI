@@ -166,3 +166,33 @@ fn usage_adds() {
     );
     assert_eq!(s.total_tokens(), 33);
 }
+
+#[tokio::test]
+async fn deterministic_mock_returns_json_matching_schema() {
+    use llmapi::JsonSchema;
+    let schema = serde_json::json!({
+        "type": "object",
+        "required": ["action", "targets", "level", "mood", "ref"],
+        "properties": {
+            "action": {"type": "string", "enum": ["rest", "move"]},
+            "targets": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+            "level": {"type": "integer", "minimum": 3},
+            "mood": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+            "ref": {"$ref": "#/$defs/leaf"},
+            "optional": {"type": "string"}
+        },
+        "$defs": {"leaf": {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "boolean"}}}}
+    });
+    let mock = MockClient::deterministic();
+    let req = LlmRequest::new(Tier::Npc)
+        .user("hi")
+        .json_schema(JsonSchema::new("t", schema));
+    let v: serde_json::Value = mock.complete(req).await.unwrap().json().unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({
+            "action": "rest", "targets": ["", ""], "level": 3, "mood": 0.0,
+            "ref": {"ok": false}
+        })
+    );
+}

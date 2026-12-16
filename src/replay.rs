@@ -197,6 +197,7 @@ impl Snapshot {
                 _ => FinishReason::Other,
             },
             prompt_version: req.prompt_version.clone(),
+            fallback: None,
         }
     }
 }

@@ -22,6 +22,7 @@ mod http;
 mod key;
 mod meter;
 mod mock;
+mod mock_schema;
 mod models;
 #[cfg(feature = "openai")]
 mod openai;
@@ -47,7 +48,8 @@ pub use gemini::GeminiClient;
 pub use hash::request_key;
 pub use key::ApiKey;
 pub use meter::{
-    MemoryMeter, Meter, MeterSnapshot, MeteredClient, Mode, Outcome, Totals, UsageRecord,
+    FallbackNote, MemoryMeter, Meter, MeterSnapshot, MeteredClient, Mode, Outcome, Totals,
+    UsageRecord,
 };
 pub use mock::MockClient;
 pub use models::TierModels;
@@ -56,6 +58,6 @@ pub use openai::OpenAiClient;
 pub use price::{ModelPrice, PriceTable};
 pub use replay::{RecordReplayClient, ReplayMode};
 pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking};
-pub use response::{FinishReason, LlmResponse, Usage};
+pub use response::{FallbackInfo, FinishReason, LlmResponse, Usage};
 pub use router::{Router, TierStatus};
 pub use types::{ModelId, Provider, Tier};

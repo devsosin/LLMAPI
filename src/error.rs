@@ -37,18 +37,37 @@ pub enum LlmError {
     /// Missing key, unknown tier, adapter not compiled in, and similar setup problems.
     #[error("configuration error: {0}")]
     Config(String),
+    /// The primary provider failed and the fallback failed too; both errors are kept.
+    /// Retryable when the fallback's error is. `primary_error()` is what a circuit breaker counts.
+    #[error("primary failed ({primary}); fallback failed ({fallback})")]
+    FallbackFailed {
+        primary: Box<LlmError>,
+        fallback: Box<LlmError>,
+    },
 }
 
 impl LlmError {
     /// Whether trying the same request again can reasonably succeed.
     pub fn is_retryable(&self) -> bool {
-        matches!(
-            self,
-            LlmError::RateLimited { .. }
-                | LlmError::Timeout
-                | LlmError::Server(_)
-                | LlmError::Network(_)
-        )
+        match self {
+            LlmError::FallbackFailed { fallback, .. } => fallback.is_retryable(),
+            other => matches!(
+                other,
+                LlmError::RateLimited { .. }
+                    | LlmError::Timeout
+                    | LlmError::Server(_)
+                    | LlmError::Network(_)
+            ),
+        }
+    }
+
+    /// The error of the primary provider: the first one of a [`LlmError::FallbackFailed`],
+    /// otherwise `self`.
+    pub fn primary_error(&self) -> &LlmError {
+        match self {
+            LlmError::FallbackFailed { primary, .. } => primary,
+            other => other,
+        }
     }
 
     /// Maps an HTTP error status to a class. `message` is the provider's error text.
@@ -84,6 +103,7 @@ impl LlmError {
             LlmError::Unavailable(_) => "unavailable",
             LlmError::NoRecording(_) => "no_recording",
             LlmError::Config(_) => "config",
+            LlmError::FallbackFailed { .. } => "fallback_failed",
         }
     }
 }

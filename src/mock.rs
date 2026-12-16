@@ -2,7 +2,7 @@ use std::{collections::VecDeque, sync::Mutex, time::Duration};
 
 use crate::{
     FinishReason, LlmClient, LlmError, LlmRequest, LlmResponse, ModelId, Provider, Usage,
-    hash::request_key,
+    hash::request_key, mock_schema::minimal_value,
 };
 
 /// Client for tests. Two ways to use it, combinable:
@@ -10,7 +10,9 @@ use crate::{
 /// - **Scripted**: `push*` queues results returned in order.
 /// - **Deterministic**: after [`MockClient::deterministic`], an empty queue yields an answer
 ///   derived from the request hash (same request, same text, any run). With a JSON schema
-///   the text is a JSON object (`{"mock":"<hash8>"}`), otherwise `mock:<hash8>`.
+///   the text is the smallest JSON value satisfying the schema (required properties only,
+///   `minItems`, `enum`/`const`, `minimum`, `minLength`, local `$ref`, first `oneOf`/`anyOf`),
+///   otherwise `mock:<hash8>`.
 ///
 /// Injection options apply to every call: [`with_delay`](Self::with_delay),
 /// [`with_error`](Self::with_error), [`with_malformed_output`](Self::with_malformed_output).
@@ -79,8 +81,8 @@ impl MockClient {
         let short: String = request_key(req, None).chars().take(8).collect();
         let text = if self.malformed {
             format!("{{not json {short}")
-        } else if req.json_schema.is_some() {
-            format!("{{\"mock\":\"{short}\"}}")
+        } else if let Some(schema) = &req.json_schema {
+            minimal_value(&schema.schema, &schema.schema, 0).to_string()
         } else {
             format!("mock:{short}")
         };
@@ -113,6 +115,7 @@ fn answer(text: String, usage: Usage) -> LlmResponse {
         response_id: None,
         finish_reason: FinishReason::Stop,
         prompt_version: None,
+        fallback: None,
     }
 }
 
