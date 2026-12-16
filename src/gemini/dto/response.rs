@@ -1,3 +1,6 @@
+// DTO fields mirror the provider payload; usage mapping arrives with LLM-2.
+#![allow(dead_code)]
+
 use serde::Deserialize;
 
 use crate::{
@@ -14,11 +17,11 @@ pub struct GeminiResponse {
     response_id: String,
 }
 
-impl Into<AgentTextResponse> for GeminiResponse {
-    fn into(self) -> AgentTextResponse {
+impl From<GeminiResponse> for AgentTextResponse {
+    fn from(r: GeminiResponse) -> Self {
         AgentTextResponse::new(
-            &self.response_id,
-            self.candidates.last().unwrap().content.get_text(),
+            &r.response_id,
+            r.candidates.last().unwrap().content.get_text(),
         )
     }
 }

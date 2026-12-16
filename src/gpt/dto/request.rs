@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::gpt::models::GptModel;
+use crate::{gpt::models::GptModel, types::Thinking};
 
 #[derive(Serialize)]
 pub struct GptRequestBody {
@@ -16,13 +16,15 @@ struct ReasoningConfig {
 }
 
 impl GptRequestBody {
-    pub fn new(model: GptModel, instructions: &str, input: &str, reasoning: bool) -> Self {
+    pub fn new(model: GptModel, instructions: &str, input: &str, thinking: &Thinking) -> Self {
         Self {
             reasoning: if model.is_reasoning() {
                 Some(ReasoningConfig {
-                    effort: match reasoning {
-                        true => "high",
-                        false => "low",
+                    effort: match thinking {
+                        Thinking::High => "high",
+                        Thinking::Medium => "medium",
+                        Thinking::Low => "low",
+                        Thinking::Minimal => "minimal",
                     }
                     .into(),
                 })

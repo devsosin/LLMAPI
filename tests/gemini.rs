@@ -12,6 +12,7 @@ mod test {
     };
 
     #[tokio::test]
+    #[ignore = "calls the real API; needs a key"]
     async fn test_text_generation() {
         dotenv().ok();
 
@@ -31,6 +32,7 @@ mod test {
     }
 
     #[tokio::test]
+    #[ignore = "calls the real API; needs a key"]
     async fn test_batch_generation() {
         dotenv().ok();
 
