@@ -1,0 +1,62 @@
+use std::time::Duration;
+
+use thiserror::Error;
+
+/// Classified failure. Messages never contain request bodies or keys.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum LlmError {
+    #[error("authentication failed: {0}")]
+    Auth(String),
+    #[error("rate limited (retry after {retry_after:?})")]
+    RateLimited { retry_after: Option<Duration> },
+    #[error("request timed out")]
+    Timeout,
+    #[error("invalid request: {0}")]
+    InvalidRequest(String),
+    /// The model declined to answer.
+    #[error("model refused: {0}")]
+    Refused(String),
+    /// A safety filter blocked the prompt or the answer.
+    #[error("blocked by content filter: {0}")]
+    Filtered(String),
+    /// 5xx or provider overload.
+    #[error("provider server error: {0}")]
+    Server(String),
+    /// The body or the structured output could not be parsed.
+    #[error("could not parse response: {0}")]
+    Parse(String),
+    #[error("network error: {0}")]
+    Network(String),
+    /// Missing key, unknown tier, adapter not compiled in, and similar setup problems.
+    #[error("configuration error: {0}")]
+    Config(String),
+}
+
+impl LlmError {
+    /// Whether trying the same request again can reasonably succeed.
+    pub fn is_retryable(&self) -> bool {
+        matches!(
+            self,
+            LlmError::RateLimited { .. }
+                | LlmError::Timeout
+                | LlmError::Server(_)
+                | LlmError::Network(_)
+        )
+    }
+
+    /// Maps an HTTP error status to a class. `message` is the provider's error text.
+    pub fn from_status(status: u16, retry_after: Option<Duration>, message: &str) -> Self {
+        let message = truncate(message, 300);
+        match status {
+            401 | 403 => LlmError::Auth(message),
+            429 => LlmError::RateLimited { retry_after },
+            408 | 504 => LlmError::Timeout,
+            500..=599 => LlmError::Server(message),
+            _ => LlmError::InvalidRequest(message),
+        }
+    }
+}
+
+fn truncate(s: &str, max: usize) -> String {
+    s.chars().take(max).collect()
+}

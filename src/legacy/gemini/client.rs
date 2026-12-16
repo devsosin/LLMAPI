@@ -2,7 +2,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AuthedGeminiAPI, client::parse_body, types::ClientResult};
+use crate::legacy::{AuthedGeminiAPI, client::parse_body, types::ClientResult};
 
 impl<'a> AuthedGeminiAPI<'a> {
     pub async fn send<T: Serialize, U: for<'de> Deserialize<'de> + fmt::Debug>(

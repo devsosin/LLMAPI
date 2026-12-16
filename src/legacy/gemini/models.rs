@@ -2,7 +2,7 @@ use core::fmt;
 
 use serde::Deserialize;
 
-use crate::types::Thinking;
+use crate::legacy::types::Thinking;
 #[derive(Deserialize, Debug)]
 pub enum GeminiModel {
     // $2 / $12 (<200,000 tokens)

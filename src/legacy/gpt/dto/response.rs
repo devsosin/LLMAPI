@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use crate::{gpt::types::Role, types::AgentTextResponse};
+use crate::legacy::{gpt::types::Role, types::AgentTextResponse};
 
 #[derive(Deserialize, Debug)]
 pub struct GptResponse {

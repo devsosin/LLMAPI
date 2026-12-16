@@ -1,4 +1,4 @@
-use crate::types::{AgentTextRequest, AgentTextResponse, ClientResult};
+use crate::legacy::types::{AgentTextRequest, AgentTextResponse, ClientResult};
 
 // TODO? is needed?
 pub trait ModelSelection {
