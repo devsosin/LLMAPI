@@ -11,10 +11,14 @@ use crate::{LlmError, ModelId, Provider, Tier};
 ///   (Anthropic: the adapter reports `input + cache_read + cache_creation` as `input_tokens`
 ///   and `cache_read` as cached). Always `<= input_tokens`; 0 when not reported.
 /// - `output_tokens`: all generated tokens, including reasoning ones.
+/// - `cache_write_tokens`: the part of `input_tokens` written to the provider cache at a
+///   (usually higher) write price; only Anthropic reports it, 0 elsewhere. Disjoint from
+///   `cached_input_tokens`: `cached + cache_write <= input`.
 /// - `reasoning_tokens`: the part of `output_tokens` spent on thinking (Gemini `thoughts` are
 ///   added to both; Anthropic does not report it, so 0). Always `<= output_tokens`.
 ///
-/// Cost = `(input - cached) * input_price + cached * cached_price + output * output_price`;
+/// Cost = `(input - cached - cache_write) * input_price`, plus `cached * cached_price`, plus
+/// `cache_write * cache_write_price`, plus `output * output_price`;
 /// never add cached or reasoning tokens on top of input/output.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Usage {
@@ -22,6 +26,7 @@ pub struct Usage {
     pub output_tokens: u32,
     pub cached_input_tokens: u32,
     pub reasoning_tokens: u32,
+    pub cache_write_tokens: u32,
 }
 
 impl Usage {
@@ -41,6 +46,9 @@ impl Add for Usage {
                 .cached_input_tokens
                 .saturating_add(rhs.cached_input_tokens),
             reasoning_tokens: self.reasoning_tokens.saturating_add(rhs.reasoning_tokens),
+            cache_write_tokens: self
+                .cache_write_tokens
+                .saturating_add(rhs.cache_write_tokens),
         }
     }
 }

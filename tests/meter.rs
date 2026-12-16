@@ -29,6 +29,7 @@ fn usage(input: u32, cached: u32, output: u32, reasoning: u32) -> Usage {
         cached_input_tokens: cached,
         output_tokens: output,
         reasoning_tokens: reasoning,
+        cache_write_tokens: 0,
     }
 }
 
@@ -40,6 +41,7 @@ fn cost_counts_cached_and_reasoning_as_subsets() {
         input_micro_usd_per_mtok: 5_000_000,
         output_micro_usd_per_mtok: 25_000_000,
         cached_input_micro_usd_per_mtok: Some(500_000),
+        cache_write_micro_usd_per_mtok: None,
     };
     // 1M input of which 400k cached: 600k*5 + 400k*0.5 = 3.2 USD; 100k output (40k reasoning) = 2.5 USD
     let c = p.cost_micro_usd(&usage(1_000_000, 400_000, 100_000, 40_000));
@@ -47,6 +49,7 @@ fn cost_counts_cached_and_reasoning_as_subsets() {
     // no cached price: cached tokens cost the normal input price
     let q = ModelPrice {
         cached_input_micro_usd_per_mtok: None,
+        cache_write_micro_usd_per_mtok: None,
         ..p
     };
     assert_eq!(
@@ -227,4 +230,44 @@ impl Meter for Collect {
     fn record(&self, r: &UsageRecord) {
         self.0.lock().unwrap().push(r.clone());
     }
+}
+
+#[test]
+fn cache_write_tokens_use_their_own_price() {
+    let p = ModelPrice {
+        input_micro_usd_per_mtok: 3_000_000,
+        output_micro_usd_per_mtok: 15_000_000,
+        cached_input_micro_usd_per_mtok: Some(300_000),
+        cache_write_micro_usd_per_mtok: Some(3_750_000),
+    };
+    // 1M input = 200k fresh + 300k cached + 500k cache write; 100k output
+    let u = Usage {
+        input_tokens: 1_000_000,
+        cached_input_tokens: 300_000,
+        cache_write_tokens: 500_000,
+        output_tokens: 100_000,
+        reasoning_tokens: 0,
+    };
+    // 0.6 + 0.09 + 1.875 + 1.5 USD
+    assert_eq!(
+        p.cost_micro_usd(&u),
+        600_000 + 90_000 + 1_875_000 + 1_500_000
+    );
+    // without a write price it falls back to the input price
+    let q = ModelPrice {
+        cache_write_micro_usd_per_mtok: None,
+        ..p
+    };
+    assert_eq!(
+        q.cost_micro_usd(&u),
+        600_000 + 90_000 + 1_500_000 + 1_500_000
+    );
+    // inconsistent counts never underflow or over-charge input
+    let bad = Usage {
+        input_tokens: 10,
+        cached_input_tokens: 8,
+        cache_write_tokens: 50,
+        ..Usage::default()
+    };
+    let _ = p.cost_micro_usd(&bad);
 }

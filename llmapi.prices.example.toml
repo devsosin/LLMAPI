@@ -7,3 +7,4 @@ as_of = "REPLACE-WITH-DATE"
 input_micro_usd_per_mtok = 5000000
 output_micro_usd_per_mtok = 25000000
 cached_input_micro_usd_per_mtok = 500000   # optional; defaults to the input price
+cache_write_micro_usd_per_mtok = 6250000    # optional (Anthropic cache creation); defaults to the input price

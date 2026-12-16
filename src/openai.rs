@@ -225,6 +225,7 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
             output_tokens: u.output_tokens,
             cached_input_tokens: u.input_tokens_details.map_or(0, |d| d.cached_tokens),
             reasoning_tokens: u.output_tokens_details.map_or(0, |d| d.reasoning_tokens),
+            cache_write_tokens: 0,
         })
         .unwrap_or_default();
 
@@ -259,7 +260,8 @@ mod tests {
                 input_tokens: 120,
                 output_tokens: 40,
                 cached_input_tokens: 64,
-                reasoning_tokens: 25
+                reasoning_tokens: 25,
+                cache_write_tokens: 0,
             }
         );
     }

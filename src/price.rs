@@ -14,20 +14,29 @@ pub struct ModelPrice {
     /// Price of cached input tokens; defaults to the normal input price.
     #[serde(default)]
     pub cached_input_micro_usd_per_mtok: Option<u64>,
+    /// Price of tokens written to the cache (Anthropic cache creation, usually above the input
+    /// price); defaults to the normal input price.
+    #[serde(default)]
+    pub cache_write_micro_usd_per_mtok: Option<u64>,
 }
 
 impl ModelPrice {
-    /// Cost of `usage` in micro-USD. `cached_input_tokens` are part of `input_tokens` and
+    /// Cost of `usage` in micro-USD. `cached_input_tokens` and `cache_write_tokens` are part of `input_tokens` and
     /// `reasoning_tokens` are part of `output_tokens`, so neither is added again.
     /// Each component is rounded to the nearest micro-USD.
     pub fn cost_micro_usd(&self, usage: &Usage) -> u64 {
         let cached = usage.cached_input_tokens.min(usage.input_tokens);
-        let fresh = usage.input_tokens - cached;
+        let write = usage.cache_write_tokens.min(usage.input_tokens - cached);
+        let fresh = usage.input_tokens - cached - write;
+        let write_price = self
+            .cache_write_micro_usd_per_mtok
+            .unwrap_or(self.input_micro_usd_per_mtok);
         let cached_price = self
             .cached_input_micro_usd_per_mtok
             .unwrap_or(self.input_micro_usd_per_mtok);
         part(fresh, self.input_micro_usd_per_mtok)
             + part(cached, cached_price)
+            + part(write, write_price)
             + part(usage.output_tokens, self.output_micro_usd_per_mtok)
     }
 }
