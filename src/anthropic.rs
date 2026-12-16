@@ -1,0 +1,252 @@
+//! Anthropic Messages API adapter (`POST /v1/messages`).
+
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::{
+    ApiKey, FinishReason, LlmClient, LlmError, LlmRequest, LlmResponse, Provider, Role, Thinking,
+    TierModels, Usage,
+    http::{DEFAULT_TIMEOUT, Http},
+};
+
+const DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
+const API_VERSION: &str = "2023-06-01";
+/// `max_tokens` is required by the API; used when the request sets none.
+const DEFAULT_MAX_TOKENS: u32 = 16_384;
+/// Extended thinking needs a budget of at least this many tokens.
+const MIN_THINKING_BUDGET: u32 = 1_024;
+
+/// [`LlmClient`] for the Anthropic Messages API. Structured output uses
+/// `output_config.format`, [`Thinking`] maps to extended thinking with a token budget.
+#[derive(Debug, Clone)]
+pub struct AnthropicClient {
+    http: Http,
+    key: ApiKey,
+    models: TierModels,
+    default_max_tokens: u32,
+}
+
+impl AnthropicClient {
+    pub fn new(key: ApiKey, models: TierModels) -> Self {
+        Self {
+            http: Http::new(DEFAULT_BASE_URL, DEFAULT_TIMEOUT),
+            key,
+            models,
+            default_max_tokens: DEFAULT_MAX_TOKENS,
+        }
+    }
+
+    /// Reads `ANTHROPIC_API_KEY`.
+    pub fn from_env(models: TierModels) -> Result<Self, LlmError> {
+        Ok(Self::new(
+            ApiKey::from_env_for(Provider::Anthropic)?,
+            models,
+        ))
+    }
+
+    /// Points the client at another server (a local mock in tests, a proxy).
+    pub fn with_base_url(mut self, base_url: &str) -> Self {
+        self.http.set_base_url(base_url);
+        self
+    }
+
+    /// Default per-call deadline; a request's own `timeout` wins.
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.http.timeout = timeout;
+        self
+    }
+
+    /// `max_tokens` sent when a request has no `max_output_tokens`.
+    pub fn with_default_max_tokens(mut self, n: u32) -> Self {
+        self.default_max_tokens = n;
+        self
+    }
+}
+
+#[async_trait::async_trait]
+impl LlmClient for AnthropicClient {
+    async fn complete(&self, req: LlmRequest) -> Result<LlmResponse, LlmError> {
+        let model = self.models.require(req.tier)?.clone();
+        let body = build_body(model.as_str(), &req, self.default_max_tokens)?;
+        let started = Instant::now();
+        let text = self
+            .http
+            .post_json(
+                "/v1/messages",
+                &[
+                    ("x-api-key", self.key.expose()),
+                    ("anthropic-version", API_VERSION),
+                ],
+                &body,
+                req.timeout,
+            )
+            .await?;
+        let mut resp = parse_response(&text)?;
+        resp.latency = started.elapsed();
+        resp.tier = req.tier;
+        resp.model = model;
+        resp.prompt_version = req.prompt_version;
+        Ok(resp)
+    }
+}
+
+fn build_body(model: &str, req: &LlmRequest, default_max: u32) -> Result<Value, LlmError> {
+    let max_tokens = req.max_output_tokens.unwrap_or(default_max);
+    let messages: Vec<Value> = req
+        .messages
+        .iter()
+        .map(|m| {
+            let role = match m.role {
+                Role::User => "user",
+                Role::Assistant => "assistant",
+            };
+            json!({"role": role, "content": m.content})
+        })
+        .collect();
+    let mut body = json!({"model": model, "max_tokens": max_tokens, "messages": messages});
+    if let Some(system) = &req.system {
+        body["system"] = json!(system);
+    }
+    if let Some(t) = req.thinking {
+        let want = match t {
+            Thinking::Minimal => 1_024,
+            Thinking::Low => 2_048,
+            Thinking::Medium => 4_096,
+            Thinking::High => 8_192,
+        };
+        // the budget must stay below max_tokens
+        let budget = want.min(max_tokens.saturating_sub(1));
+        if budget < MIN_THINKING_BUDGET {
+            return Err(LlmError::InvalidRequest(format!(
+                "max_output_tokens {max_tokens} is too small for extended thinking (needs > {MIN_THINKING_BUDGET})"
+            )));
+        }
+        body["thinking"] = json!({"type": "enabled", "budget_tokens": budget});
+    }
+    if let Some(s) = &req.json_schema {
+        body["output_config"] = json!({"format": {"type": "json_schema", "schema": s.schema}});
+    }
+    Ok(body)
+}
+
+#[derive(Deserialize)]
+struct RawResponse {
+    id: Option<String>,
+    #[serde(default)]
+    content: Vec<RawBlock>,
+    stop_reason: Option<String>,
+    usage: Option<RawUsage>,
+}
+
+#[derive(Deserialize)]
+struct RawBlock {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RawUsage {
+    #[serde(default)]
+    input_tokens: u32,
+    #[serde(default)]
+    output_tokens: u32,
+    #[serde(default)]
+    cache_creation_input_tokens: u32,
+    #[serde(default)]
+    cache_read_input_tokens: u32,
+}
+
+/// Parses a Messages body. The caller adds tier, model and latency.
+fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
+    let raw: RawResponse =
+        serde_json::from_str(body).map_err(|e| LlmError::Parse(format!("messages body: {e}")))?;
+
+    let text: String = raw
+        .content
+        .iter()
+        .filter(|b| b.kind.as_deref() == Some("text"))
+        .filter_map(|b| b.text.as_deref())
+        .collect();
+    let stop = raw.stop_reason.as_deref();
+    if stop == Some("refusal") {
+        return Err(LlmError::Refused("model declined to answer".into()));
+    }
+    let finish_reason = match stop {
+        Some("end_turn" | "stop_sequence") | None => FinishReason::Stop,
+        Some("max_tokens") => FinishReason::MaxTokens,
+        Some(_) => FinishReason::Other,
+    };
+    if text.is_empty() && finish_reason != FinishReason::MaxTokens {
+        return Err(LlmError::Parse("response has no text block".into()));
+    }
+    // Anthropic's `input_tokens` excludes cached prompt tokens; fold them in so that
+    // `cached_input_tokens` is a subset of `input_tokens` like on the other providers.
+    let usage = raw
+        .usage
+        .map(|u| Usage {
+            input_tokens: u
+                .input_tokens
+                .saturating_add(u.cache_read_input_tokens)
+                .saturating_add(u.cache_creation_input_tokens),
+            output_tokens: u.output_tokens,
+            cached_input_tokens: u.cache_read_input_tokens,
+            reasoning_tokens: 0,
+        })
+        .unwrap_or_default();
+
+    Ok(LlmResponse {
+        text,
+        usage,
+        latency: Duration::ZERO,
+        tier: crate::Tier::World,
+        provider: Provider::Anthropic,
+        model: crate::ModelId::new(""),
+        response_id: raw.id,
+        finish_reason,
+        prompt_version: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OK: &str = include_str!("../tests/fixtures/anthropic_ok.json");
+
+    #[test]
+    fn parses_text_blocks_skips_thinking_and_maps_usage() {
+        let r = parse_response(OK).expect("parse");
+        assert_eq!(r.text, "{\"action\":\"rest\"}");
+        assert_eq!(r.response_id.as_deref(), Some("msg_fixture1"));
+        assert_eq!(
+            r.usage,
+            Usage {
+                input_tokens: 130,
+                output_tokens: 50,
+                cached_input_tokens: 80,
+                reasoning_tokens: 0
+            }
+        );
+    }
+
+    #[test]
+    fn refusal_truncation_and_garbage() {
+        assert!(matches!(
+            parse_response(r#"{"stop_reason":"refusal","content":[]}"#),
+            Err(LlmError::Refused(_))
+        ));
+        let cut = parse_response(
+            r#"{"stop_reason":"max_tokens","content":[{"type":"text","text":"{\"a"}],"extra":1}"#,
+        )
+        .expect("parse");
+        assert_eq!(cut.finish_reason, FinishReason::MaxTokens);
+        assert!(matches!(parse_response("[]"), Err(LlmError::Parse(_))));
+        assert!(matches!(
+            parse_response(r#"{"stop_reason":"end_turn","content":[]}"#),
+            Err(LlmError::Parse(_))
+        ));
+    }
+}
