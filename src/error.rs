@@ -31,6 +31,9 @@ pub enum LlmError {
     /// The server should run that tier as `AI_MODE=off`. Not retryable.
     #[error("unavailable: {0}")]
     Unavailable(String),
+    /// Replay mode has no snapshot for this request. Record it once by hand (see README).
+    #[error("no recording: {0}")]
+    NoRecording(String),
     /// Missing key, unknown tier, adapter not compiled in, and similar setup problems.
     #[error("configuration error: {0}")]
     Config(String),
@@ -79,6 +82,7 @@ impl LlmError {
             LlmError::Parse(_) => "parse",
             LlmError::Network(_) => "network",
             LlmError::Unavailable(_) => "unavailable",
+            LlmError::NoRecording(_) => "no_recording",
             LlmError::Config(_) => "config",
         }
     }

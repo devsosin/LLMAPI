@@ -121,6 +121,15 @@ impl Router {
         }
     }
 
+    /// Provider and model the config names for `tier`, whether or not a key is present.
+    /// Stable input for replay keys.
+    pub fn configured_target(&self, tier: Tier) -> Option<(Provider, ModelId)> {
+        self.config
+            .tiers
+            .get(&tier)
+            .map(|t| (t.provider, t.model.clone()))
+    }
+
     pub fn is_available(&self, tier: Tier) -> bool {
         matches!(self.status(tier), TierStatus::Available { .. })
     }

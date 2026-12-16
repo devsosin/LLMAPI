@@ -55,6 +55,15 @@ let client: Arc<dyn LlmClient> = Arc::new(router);
 
 `MeteredClient::new(router, Mode::Live, prices)` wraps any `LlmClient` and records one `UsageRecord` per call (tier, provider, model, prompt version and prompt *hash*, tokens, `cost_micro_usd`, latency, outcome, mode), including failed and timed-out calls. Prices come from a `PriceTable` file (`llmapi.prices.example.toml`, micro-USD per million tokens, `as_of` date); a model without a price gets cost `None` and `unpriced_calls` is counted. Replay and mock calls cost 0 and report `estimated_live_cost_micro_usd`. `client.meter().snapshot()` returns totals per tier, model, UTC day and UTC month (also per tier × day/month); `with_sink(Arc<dyn Meter>)` forwards every record to the server's DB or log.
 
+
+### Mock, record and replay
+
+- `MockClient::new()` is scripted (`push_text`, `push_error`). `MockClient::deterministic()` answers from the request hash when the queue is empty (`mock:<hash8>`, or `{"mock":"<hash8>"}` when a schema is set) and offers `with_delay`, `with_error`, `with_malformed_output`.
+- `RecordReplayClient::new(inner, dir, mode)` with `ReplayMode::{Record, Replay, Passthrough}`. **Replay** reads `<dir>/<key>.json` only, never calls `inner`, and returns `LlmError::NoRecording` (naming the key) when the snapshot is missing. **Record** serves an existing snapshot, otherwise calls `inner` once and saves the answer (`overwrite(true)` re-records). Failed calls are never saved. Snapshots hold response text, usage, latency, finish reason, tier/provider/model and `prompt_version`; no prompt text, headers or keys.
+- The key is `request_key(...)`: SHA-256 of provider, model, `prompt_version`, system, messages, schema, thinking and `max_output_tokens` with sorted JSON keys (not timeout, tier or any key/header). Pass `with_target(|t| router.configured_target(t))` so provider and model are part of the key even when no API key is present.
+- `RecordReplayClient::from_env(inner, lookup)` reads `LLM_REPLAY_MODE` (`record|replay|passthrough`) and `LLM_REPLAY_DIR`; unset means `None`, so recording never switches on by itself.
+- **Recording by hand (once)**: set the provider key env var and `LLM_REPLAY_MODE=record LLM_REPLAY_DIR=<dir>`, run the scenario, commit the new files in `<dir>`. Then use `replay` in tests and e2e. Change the prompt or `prompt_version` and the old snapshot no longer matches: record again.
+- Wrap in `MeteredClient::new(client, replay.metering_mode(), prices)` to meter replayed calls at cost 0 with a live estimate.
 - **Tiers**: `World` (frontier), `Chief` (next), `Npc` (small). The caller maps each tier to a provider and a `ModelId` string by configuration, so a new model needs no code change.
 - **Errors**: `LlmError` is classified (`Auth`, `RateLimited{retry_after}`, `Timeout`, `InvalidRequest`, `Refused`, `Filtered`, `Server`, `Parse`, `Network`, `Config`); `is_retryable()` tells whether a retry can help. The crate never retries by itself: retries, budget and circuit breaking are the server's policy.
 - **Tests**: use `MockClient` (scripted results, records requests). Tests never call real APIs.
