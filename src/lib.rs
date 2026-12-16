@@ -8,6 +8,8 @@
 //! API keys come from environment variables and are wrapped in [`ApiKey`], which
 //! never prints its value.
 
+#[cfg(feature = "anthropic")]
+mod anthropic;
 mod client;
 mod error;
 #[cfg(feature = "gemini")]
@@ -29,6 +31,8 @@ mod types;
 )]
 pub mod legacy;
 
+#[cfg(feature = "anthropic")]
+pub use anthropic::AnthropicClient;
 pub use client::LlmClient;
 pub use error::LlmError;
 #[cfg(feature = "gemini")]
