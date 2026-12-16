@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.3.0
+
 - Fallback records (#28): `FallbackNote.fallback_provider`/`fallback_model` (the answering fallback, or from `MeteredClient::with_fallback_hint` when both failed; `Router::configured_fallback` fits), `Totals.fallback_calls`, and replay snapshots keep the fallback info (primary provider, model, error kind; older snapshots still load). New public fields: minor bump.
 - Removed the deprecated `llmapi::legacy` module and the `gpt` feature (the server only uses `openai`, `gemini`, `anthropic`); `dotenv` dev-dependency dropped. Breaking for anyone on `legacy`: pin v0.1.x.
 - `LlmRequest::deadline(Instant)`: absolute deadline; each adapter call uses the smaller of `timeout` and the time left, so a fallback attempt only gets what remains. A passed deadline fails with `LlmError::Timeout`.
