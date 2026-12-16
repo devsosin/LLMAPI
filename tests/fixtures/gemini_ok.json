@@ -1,0 +1,27 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {"text": "thinking about it", "thought": true},
+          {"text": "{\"action\":"},
+          {"text": "\"rest\"}"}
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0,
+      "safetyRatings": [{"category": "HARM_CATEGORY_X", "probability": "NEGLIGIBLE"}]
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 100,
+    "candidatesTokenCount": 30,
+    "thoughtsTokenCount": 15,
+    "cachedContentTokenCount": 30,
+    "totalTokenCount": 145,
+    "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 100}]
+  },
+  "modelVersion": "some-model-not-in-any-enum",
+  "responseId": "resp-g1"
+}

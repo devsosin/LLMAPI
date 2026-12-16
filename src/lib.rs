@@ -10,6 +10,8 @@
 
 mod client;
 mod error;
+#[cfg(feature = "gemini")]
+mod gemini;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "gemini"))]
 #[allow(dead_code)] // each adapter feature uses a subset
 mod http;
@@ -29,6 +31,8 @@ pub mod legacy;
 
 pub use client::LlmClient;
 pub use error::LlmError;
+#[cfg(feature = "gemini")]
+pub use gemini::GeminiClient;
 pub use key::ApiKey;
 pub use mock::MockClient;
 pub use models::TierModels;
