@@ -2,16 +2,11 @@
 
 ## Unreleased
 
-<<<<<<< HEAD
-- Fallback visibility: `LlmResponse.fallback` (`FallbackInfo`: primary provider, model, error) and `UsageRecord.fallback` (`FallbackNote`). When the fallback also fails the Router returns `LlmError::FallbackFailed { primary, fallback }` (kind `fallback_failed`; `primary_error()` for circuit breakers). New struct fields and an error variant: minor bump.
-
-## Unreleased (planned v0.1.0)
-=======
 - `MockClient::deterministic()` now answers a request with a JSON schema with the smallest JSON that satisfies the schema (was `{"mock":"<hash8>"}`).
 - README and CHANGELOG describe v0.1.x usage.
+- Fallback visibility: `LlmResponse.fallback` (`FallbackInfo`: primary provider, model, error) and `UsageRecord.fallback` (`FallbackNote`). When the fallback also fails the Router returns `LlmError::FallbackFailed { primary, fallback }` (kind `fallback_failed`; `primary_error()` for circuit breakers). New struct fields and an error variant: minor bump.
 
 ## v0.1.0
->>>>>>> origin/master
 
 - Crate renamed `llm` → `llmapi`; features `openai`, `anthropic`, `gemini`.
 - Provider-agnostic API: `LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `Tier`, `ModelId`, `ApiKey`.
