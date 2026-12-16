@@ -1,12 +1,67 @@
-# LLM Service API with Rust (LLM SDK for Rust)
+# llmapi
 
-### Environment Variables
+Provider-agnostic async LLM client for Rust. One client, calls by **tier**, structured (JSON schema) output and token usage back. Built for the [Living World](https://github.com/devsosin/living-world-server) server; usable on its own.
 
-> Generate GPT API KEY : https://platform.openai.com/api-keys
-> Generate GEMINI API KEY : https://aistudio.google.com/api-keys
+License: MIT.
+
+## Status
+
+- Core API (`LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `MockClient`) is in place.
+- Provider adapters for OpenAI Responses (`openai`), Claude (`anthropic`) and Gemini (`gemini`) are being rebuilt on this API (issues #3–#5). Their cargo features exist already but are empty.
+- The old pre-0.1 API lives under `llmapi::legacy` and is deprecated.
+
+## Install (git tag)
+
+```toml
+llmapi = { git = "https://github.com/devsosin/LLMAPI", tag = "v0.1.0", default-features = false, features = ["openai", "gemini", "anthropic"] }
+```
+
+Tags are published after the adapters work (see Versioning).
+
+## Usage
+
+```rust
+let client: Arc<dyn LlmClient> = /* built from config */;
+
+let req = LlmRequest::new(Tier::World)
+    .system("...")
+    .user("...")
+    .json_schema(JsonSchema::new("decision", schema_json))
+    .max_output_tokens(800)
+    .thinking(Thinking::High)
+    .timeout(Duration::from_secs(60))
+    .prompt_version("world-v1");
+
+let res = client.complete(req).await?;     // Result<LlmResponse, LlmError>
+let decision: Decision = res.json()?;       // structured output
+let used = res.usage;                       // input/output/cached/reasoning tokens
+```
+
+A runnable offline example: `cargo run --example server_usage`.
+
+- **Tiers**: `World` (frontier), `Chief` (next), `Npc` (small). The caller maps each tier to a provider and a `ModelId` string by configuration, so a new model needs no code change.
+- **Errors**: `LlmError` is classified (`Auth`, `RateLimited{retry_after}`, `Timeout`, `InvalidRequest`, `Refused`, `Filtered`, `Server`, `Parse`, `Network`, `Config`); `is_retryable()` tells whether a retry can help. The crate never retries by itself: retries, budget and circuit breaking are the server's policy.
+- **Tests**: use `MockClient` (scripted results, records requests). Tests never call real APIs.
+
+## Environment variables
+
+Keys are read only from the environment (`ApiKey::from_env_for(provider)`); a `.env` file is git-ignored. `ApiKey` never prints its value.
 
 ```
-LLM_PROVIDER=gpt or gemini
-OPENAI_API_KEY={if LLM_PROVIDER is gpt, this field is required}
-GOOGLE_API_KEY={if LLM_PROVIDER is gemini, this field is required}
+OPENAI_API_KEY=...
+GOOGLE_API_KEY=...
+ANTHROPIC_API_KEY=...
 ```
+
+## Development
+
+```
+scripts/verify.sh   # fmt, clippy -D warnings, tests for every feature combination; needs no keys
+```
+
+Live-call tests are `#[ignore]` and run by hand (record runs only).
+
+## Versioning
+
+- `0.x`: a public API change bumps the minor version. Consumers pin a git tag; upgrading is one tag change.
+- Plan: `v0.1.0` after the adapters (#3–#5) and tier router (#6) are merged and replay tests (#8) pass; this is the first version the server consumes. Changes are listed in `CHANGELOG.md`.
