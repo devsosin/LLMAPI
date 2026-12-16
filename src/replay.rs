@@ -165,6 +165,9 @@ struct Stored {
     output_tokens: u32,
     cached_input_tokens: u32,
     reasoning_tokens: u32,
+    /// Absent in snapshots recorded before v0.1.1.
+    #[serde(default)]
+    cache_write_tokens: u32,
     latency_ms: u64,
     finish_reason: String,
 }
@@ -181,6 +184,7 @@ impl Snapshot {
                 output_tokens: r.output_tokens,
                 cached_input_tokens: r.cached_input_tokens,
                 reasoning_tokens: r.reasoning_tokens,
+                cache_write_tokens: r.cache_write_tokens,
             },
             latency: Duration::from_millis(r.latency_ms),
             tier: req.tier,
@@ -237,6 +241,7 @@ fn save(path: &Path, key: &str, resp: &LlmResponse) -> Result<(), LlmError> {
             output_tokens: resp.usage.output_tokens,
             cached_input_tokens: resp.usage.cached_input_tokens,
             reasoning_tokens: resp.usage.reasoning_tokens,
+            cache_write_tokens: resp.usage.cache_write_tokens,
             latency_ms: u64::try_from(resp.latency.as_millis()).unwrap_or(u64::MAX),
             finish_reason: match resp.finish_reason {
                 FinishReason::Stop => "stop",

@@ -221,6 +221,7 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
                 .saturating_add(u.thoughts_token_count),
             cached_input_tokens: u.cached_content_token_count,
             reasoning_tokens: u.thoughts_token_count,
+            cache_write_tokens: 0,
         })
         .unwrap_or_default();
 
@@ -255,7 +256,8 @@ mod tests {
                 input_tokens: 100,
                 output_tokens: 45,
                 cached_input_tokens: 30,
-                reasoning_tokens: 15
+                reasoning_tokens: 15,
+                cache_write_tokens: 0,
             }
         );
     }

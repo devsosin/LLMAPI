@@ -150,12 +150,14 @@ fn usage_adds() {
         output_tokens: 2,
         cached_input_tokens: 1,
         reasoning_tokens: 0,
+        cache_write_tokens: 0,
     };
     let b = Usage {
         input_tokens: 10,
         output_tokens: 20,
         cached_input_tokens: 0,
         reasoning_tokens: 5,
+        cache_write_tokens: 0,
     };
     let s = a + b;
     assert_eq!(

@@ -5,6 +5,7 @@
 - `MockClient::deterministic()` now answers a request with a JSON schema with the smallest JSON that satisfies the schema (was `{"mock":"<hash8>"}`).
 - README and CHANGELOG describe v0.1.x usage.
 - Fallback visibility: `LlmResponse.fallback` (`FallbackInfo`: primary provider, model, error) and `UsageRecord.fallback` (`FallbackNote`). When the fallback also fails the Router returns `LlmError::FallbackFailed { primary, fallback }` (kind `fallback_failed`; `primary_error()` for circuit breakers). New struct fields and an error variant: minor bump.
+- Cache write pricing: `Usage.cache_write_tokens` (subset of `input_tokens`, Anthropic `cache_creation`) and optional `ModelPrice.cache_write_micro_usd_per_mtok`; write tokens are priced at that price (default: the input price) instead of the plain input price. Replay snapshots recorded earlier still load (the field defaults to 0). New public fields: minor bump.
 
 ## v0.1.0
 

@@ -37,6 +37,7 @@ fn recorded_response() -> LlmResponse {
             output_tokens: 30,
             cached_input_tokens: 20,
             reasoning_tokens: 10,
+            cache_write_tokens: 0,
         },
         latency: Duration::from_millis(850),
         tier: Tier::World,
@@ -242,6 +243,7 @@ async fn checked_in_fixture_replays_without_network_and_meters() {
             input_micro_usd_per_mtok: 1_000_000,
             output_micro_usd_per_mtok: 5_000_000,
             cached_input_micro_usd_per_mtok: None,
+            cache_write_micro_usd_per_mtok: None,
         },
     );
     let metered = MeteredClient::new(replay, Mode::Replay, prices);
