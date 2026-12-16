@@ -31,7 +31,7 @@ pub enum Thinking {
 /// JSON Schema the answer must follow (structured output).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsonSchema {
-    /// Identifier some providers require (letters, digits, `_`, `-`).
+    /// Identifier required by OpenAI only (letters, digits, `_`, `-`); Gemini and Anthropic ignore it.
     pub name: String,
     pub schema: Value,
 }

@@ -111,6 +111,16 @@ impl Router {
         }
     }
 
+    /// Provider and model that serve `tier` first (the primary, or the fallback when the primary is down).
+    pub fn target(&self, tier: Tier) -> Option<(Provider, ModelId)> {
+        match self.status(tier) {
+            TierStatus::Available {
+                provider, model, ..
+            } => Some((provider, model)),
+            TierStatus::Unavailable { .. } => None,
+        }
+    }
+
     pub fn is_available(&self, tier: Tier) -> bool {
         matches!(self.status(tier), TierStatus::Available { .. })
     }

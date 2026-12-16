@@ -4,8 +4,18 @@ use serde::de::DeserializeOwned;
 
 use crate::{LlmError, ModelId, Provider, Tier};
 
-/// Token counts. `cached_input_tokens` and `reasoning_tokens` are subsets already
-/// counted in `input_tokens` / `output_tokens` where the provider reports them, else 0.
+/// Token counts with a fixed meaning for every provider (metering relies on it):
+///
+/// - `input_tokens`: all prompt tokens, including cached ones.
+/// - `cached_input_tokens`: the part of `input_tokens` served from the provider cache
+///   (Anthropic: the adapter reports `input + cache_read + cache_creation` as `input_tokens`
+///   and `cache_read` as cached). Always `<= input_tokens`; 0 when not reported.
+/// - `output_tokens`: all generated tokens, including reasoning ones.
+/// - `reasoning_tokens`: the part of `output_tokens` spent on thinking (Gemini `thoughts` are
+///   added to both; Anthropic does not report it, so 0). Always `<= output_tokens`.
+///
+/// Cost = `(input - cached) * input_price + cached * cached_price + output * output_price`;
+/// never add cached or reasoning tokens on top of input/output.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Usage {
     pub input_tokens: u32,
