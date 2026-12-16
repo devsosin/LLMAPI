@@ -1,3 +1,5 @@
+use core::fmt;
+
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -8,9 +10,9 @@ pub enum GptModel {
 
     #[serde(rename(serialize = "gpt-5"))]
     Gpt5,
-    #[serde(rename(serialize = "gpt-5 mini"))]
+    #[serde(rename(serialize = "gpt-5-mini"))]
     Gpt5Mini,
-    #[serde(rename(serialize = "gpt-5 nano"))]
+    #[serde(rename(serialize = "gpt-5-nano"))]
     Gpt5Nano,
 
     // Non Reasoning Models
@@ -24,18 +26,16 @@ pub enum GptModel {
 
 impl GptModel {
     pub fn is_reasoning(&self) -> bool {
-        match self {
-            GptModel::Gpt4_1 => false,
-            GptModel::Gpt4_1Mini => false,
-            GptModel::Gpt4_1Nano => false,
-            _ => true,
-        }
+        !matches!(
+            self,
+            GptModel::Gpt4_1 | GptModel::Gpt4_1Mini | GptModel::Gpt4_1Nano
+        )
     }
 }
 
-impl ToString for GptModel {
-    fn to_string(&self) -> String {
-        match self {
+impl fmt::Display for GptModel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
             GptModel::Gpt5_1 => "gpt-5.1",
             GptModel::Gpt5 => "gpt-5",
             GptModel::Gpt5Mini => "gpt-5-mini",
@@ -43,7 +43,7 @@ impl ToString for GptModel {
             GptModel::Gpt4_1 => "gpt-4.1",
             GptModel::Gpt4_1Mini => "gpt-4.1-mini",
             GptModel::Gpt4_1Nano => "gpt-4.1-nano",
-        }
-        .into()
+        };
+        f.write_str(name)
     }
 }

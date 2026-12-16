@@ -1,5 +1,6 @@
 use crate::{
     AuthedGPTAPI,
+    errors::ClientError,
     gpt::{
         dto::{request::GptRequestBody, response::GptResponse},
         models::GptModel,
@@ -31,7 +32,7 @@ impl<'a> TextGenerationService for AuthedGPTAPI<'a> {
             model,
             &request.instruction,
             &request.input,
-            request.think_more,
+            &request.thinking,
         );
 
         let response = self
@@ -44,5 +45,17 @@ impl<'a> TextGenerationService for AuthedGPTAPI<'a> {
         // println!("{:?}", response);
 
         Ok(response.into())
+    }
+
+    async fn batch_generate_text(
+        &self,
+        _model: Self::Model,
+        _display_name: &str,
+        _key_prefix: &str,
+        _requests: Vec<AgentTextRequest>,
+    ) -> ClientResult<Vec<Option<AgentTextResponse>>> {
+        Err(ClientError::ValidationError(
+            "batch is not supported for gpt yet".into(),
+        ))
     }
 }

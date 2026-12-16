@@ -12,7 +12,7 @@ impl<'a> AuthedGPTAPI<'a> {
     ) -> ClientResult<U> {
         let res = self
             .api
-            .build_request(&url)
+            .build_post(&url)
             .bearer_auth(self.token)
             .json(&body)
             .send()

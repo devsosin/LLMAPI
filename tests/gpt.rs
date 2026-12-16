@@ -9,6 +9,7 @@ mod test {
     };
 
     #[tokio::test]
+    #[ignore = "calls the real API; needs a key"]
     async fn test_gpt_text_generation() {
         dotenv().ok();
 
@@ -17,7 +18,11 @@ mod test {
             env::var("OPENAI_API_KEY").expect("Failed to load env variable: OPENAI_API_KEY");
         let api = api.authed_gpt(&api_key);
 
-        let request = AgentTextRequest::new("You Are a Helpful Bot", "hello gpt !", false);
+        let request = AgentTextRequest::new(
+            "You Are a Helpful Bot",
+            "hello gpt !",
+            llm::types::Thinking::Minimal,
+        );
         let result = api
             .generate_text(GptModel::Gpt4_1Nano, request)
             .await

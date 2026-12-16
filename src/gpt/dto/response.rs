@@ -1,3 +1,6 @@
+// DTO fields mirror the provider payload; usage mapping arrives with LLM-2.
+#![allow(dead_code)]
+
 use serde::Deserialize;
 
 use crate::{gpt::types::Role, types::AgentTextResponse};
@@ -15,16 +18,15 @@ pub struct GptResponse {
     usage: Usage,
 }
 
-impl Into<AgentTextResponse> for GptResponse {
-    fn into(self) -> AgentTextResponse {
-        AgentTextResponse::new(&self.id, self.get_content())
+impl From<GptResponse> for AgentTextResponse {
+    fn from(r: GptResponse) -> Self {
+        AgentTextResponse::new(&r.id, r.get_content())
     }
 }
 
 impl GptResponse {
     pub fn get_content(&self) -> &str {
-        &self
-            .output
+        self.output
             .last()
             .unwrap()
             .content

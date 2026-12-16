@@ -1,3 +1,5 @@
+use core::fmt;
+
 use serde::Deserialize;
 
 use crate::types::Thinking;
@@ -26,16 +28,16 @@ pub enum GeminiModel {
     Gemini2_5FlashImage,
 }
 
-impl ToString for GeminiModel {
-    fn to_string(&self) -> String {
-        match self {
+impl fmt::Display for GeminiModel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
             GeminiModel::Gemini3ProPreview => "gemini-3-pro-preview",
             GeminiModel::Gemini3FlashPreview => "gemini-3-flash-preview",
             GeminiModel::Gemini2_5FlashImage => "gemini-2.5-flash-image",
             GeminiModel::Gemini3_1FlashLitePreview => "gemini-3.1-flash-lite-preview",
             GeminiModel::Gemini3_1ProPreview => "gemini-3.1-pro-preview",
-        }
-        .into()
+        };
+        f.write_str(name)
     }
 }
 
@@ -46,7 +48,7 @@ impl GeminiModel {
                 thinking.eq(&Thinking::High) || thinking.eq(&Thinking::Low)
             }
             GeminiModel::Gemini3_1FlashLitePreview => true, // 모두 지원
-            GeminiModel::Gemini2_5FlashImage => todo!(),
+            GeminiModel::Gemini2_5FlashImage => false,
             _ => true,
         }
     }
