@@ -45,7 +45,7 @@ impl<'a> TextGenerationService for AuthedGeminiAPI<'a> {
             .send::<GenerateContentRequest, GeminiResponse>(
                 format!(
                     "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-                    model.to_string()
+                    model
                 ),
                 body,
             )
@@ -67,13 +67,13 @@ impl<'a> TextGenerationService for AuthedGeminiAPI<'a> {
             return Err(ClientError::ValidationError("Thinking Config".into()));
         };
 
-        let body = GeminiBatchRequestBody::from_requests(display_name, key_prefix, requests.into());
+        let body = GeminiBatchRequestBody::from_requests(display_name, key_prefix, requests);
 
         let response = self
             .send::<GeminiBatchRequestBody, GeminiBatchResponse>(
                 format!(
                     "https://generativelanguage.googleapis.com/v1beta/models/{}:batchGenerateContent",
-                    model.to_string()
+                    model
                 ),
                 body,
             )
@@ -89,13 +89,10 @@ impl<'a> TextGenerationService for AuthedGeminiAPI<'a> {
                     batch_name,
                 ))
                 .await
+                && r.get_done() == &Some(true)
             {
-                if let Some(done) = r.get_done() {
-                    if *done {
-                        println!("Gemini Batch Response: {:?}", r);
-                        return Ok(r.get_responses());
-                    }
-                }
+                println!("Gemini Batch Response: {:?}", r);
+                return Ok(r.get_responses());
             }
 
             sleep(Duration::from_secs(10)).await;

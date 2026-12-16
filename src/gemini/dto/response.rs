@@ -122,7 +122,7 @@ impl GeminiBatchResponse {
                     let response_id = &r.response_id;
                     let content = r.candidates.last().unwrap().content.get_text();
 
-                    Some(AgentTextResponse::new(response_id, content.into()))
+                    Some(AgentTextResponse::new(response_id, content))
                 }
                 None => None,
             })
