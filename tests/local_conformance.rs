@@ -85,7 +85,7 @@ async fn mock_answers_are_deterministic_and_follow_the_schema_flag() {
         .await
         .unwrap();
     let v: serde_json::Value = j.json().expect("schema answers are JSON");
-    assert!(v["mock"].is_string());
+    assert!(v.is_object());
 }
 
 #[tokio::test]

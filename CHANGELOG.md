@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased (planned v0.1.0)
+## Unreleased
+
+- `MockClient::deterministic()` now answers a request with a JSON schema with the smallest JSON that satisfies the schema (was `{"mock":"<hash8>"}`).
+- README and CHANGELOG describe v0.1.x usage.
+
+## v0.1.0
 
 - Crate renamed `llm` → `llmapi`; features `openai`, `anthropic`, `gemini`.
-- New provider-agnostic API: `LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `Tier`, `ModelId`, `ApiKey`, `MockClient`.
+- Provider-agnostic API: `LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `Tier`, `ModelId`, `ApiKey`.
+- Adapters for OpenAI Responses, Anthropic and Gemini.
+- `Router`: tier → provider/model from a TOML/JSON file plus `LLM_<TIER>_*` overrides, with one fallback per tier.
+- Metering: `MeteredClient`, `UsageRecord`, `PriceTable`, `MemoryMeter` snapshots (per tier, model, day, month).
+- `RecordReplayClient` with `ReplayMode::{Record, Replay, Passthrough}` and `request_key`.
+- `MockClient` (scripted and deterministic, with delay, error and malformed-output injection).
 - Old API moved to `llmapi::legacy` (deprecated).
 - `scripts/verify.sh`, MIT license.
