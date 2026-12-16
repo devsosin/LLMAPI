@@ -35,6 +35,7 @@ impl fmt::Display for Tier {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Provider {
+    #[serde(rename = "openai")]
     OpenAi,
     Gemini,
     Anthropic,

@@ -39,6 +39,18 @@ let used = res.usage;                       // input/output/cached/reasoning tok
 
 A runnable offline example: `cargo run --example server_usage`.
 
+### Tier routing (`Router`)
+
+`Router` is an `LlmClient` that maps each tier to a provider and model from a TOML/JSON file plus `LLM_<TIER>_*` environment overrides (see `llmapi.example.toml`). The file holds only key *variable names*; a missing key or an adapter that is not compiled in makes the tier `TierStatus::Unavailable` (calls return `LlmError::Unavailable`), so the server can fall to `AI_MODE=off`.
+
+```rust
+let mut cfg = RouterConfig::from_file("llmapi.toml")?;
+cfg.apply_env(|k| std::env::var(k).ok())?;
+let router = Router::from_config(cfg, |k| std::env::var(k).ok())?;
+if !router.is_available(Tier::World) { /* run that tier as AI_MODE=off */ }
+let client: Arc<dyn LlmClient> = Arc::new(router);
+```
+
 - **Tiers**: `World` (frontier), `Chief` (next), `Npc` (small). The caller maps each tier to a provider and a `ModelId` string by configuration, so a new model needs no code change.
 - **Errors**: `LlmError` is classified (`Auth`, `RateLimited{retry_after}`, `Timeout`, `InvalidRequest`, `Refused`, `Filtered`, `Server`, `Parse`, `Network`, `Config`); `is_retryable()` tells whether a retry can help. The crate never retries by itself: retries, budget and circuit breaking are the server's policy.
 - **Tests**: use `MockClient` (scripted results, records requests). Tests never call real APIs.

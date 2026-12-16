@@ -11,6 +11,7 @@
 #[cfg(feature = "anthropic")]
 mod anthropic;
 mod client;
+mod config;
 mod error;
 #[cfg(feature = "gemini")]
 mod gemini;
@@ -24,6 +25,7 @@ mod models;
 mod openai;
 mod request;
 mod response;
+mod router;
 mod types;
 
 #[deprecated(
@@ -34,6 +36,7 @@ pub mod legacy;
 #[cfg(feature = "anthropic")]
 pub use anthropic::AnthropicClient;
 pub use client::LlmClient;
+pub use config::{FallbackConfig, ProviderConfig, RouterConfig, TierConfig};
 pub use error::LlmError;
 #[cfg(feature = "gemini")]
 pub use gemini::GeminiClient;
@@ -44,4 +47,5 @@ pub use models::TierModels;
 pub use openai::OpenAiClient;
 pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking};
 pub use response::{FinishReason, LlmResponse, Usage};
+pub use router::{Router, TierStatus};
 pub use types::{ModelId, Provider, Tier};
