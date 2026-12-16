@@ -2,11 +2,23 @@
 
 ## Unreleased
 
+<<<<<<< HEAD
 - Fallback visibility: `LlmResponse.fallback` (`FallbackInfo`: primary provider, model, error) and `UsageRecord.fallback` (`FallbackNote`). When the fallback also fails the Router returns `LlmError::FallbackFailed { primary, fallback }` (kind `fallback_failed`; `primary_error()` for circuit breakers). New struct fields and an error variant: minor bump.
 
 ## Unreleased (planned v0.1.0)
+=======
+- `MockClient::deterministic()` now answers a request with a JSON schema with the smallest JSON that satisfies the schema (was `{"mock":"<hash8>"}`).
+- README and CHANGELOG describe v0.1.x usage.
+
+## v0.1.0
+>>>>>>> origin/master
 
 - Crate renamed `llm` → `llmapi`; features `openai`, `anthropic`, `gemini`.
-- New provider-agnostic API: `LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `Tier`, `ModelId`, `ApiKey`, `MockClient`.
+- Provider-agnostic API: `LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`, `Tier`, `ModelId`, `ApiKey`.
+- Adapters for OpenAI Responses, Anthropic and Gemini.
+- `Router`: tier → provider/model from a TOML/JSON file plus `LLM_<TIER>_*` overrides, with one fallback per tier.
+- Metering: `MeteredClient`, `UsageRecord`, `PriceTable`, `MemoryMeter` snapshots (per tier, model, day, month).
+- `RecordReplayClient` with `ReplayMode::{Record, Replay, Passthrough}` and `request_key`.
+- `MockClient` (scripted and deterministic, with delay, error and malformed-output injection).
 - Old API moved to `llmapi::legacy` (deprecated).
 - `scripts/verify.sh`, MIT license.
