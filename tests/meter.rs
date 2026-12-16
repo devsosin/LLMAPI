@@ -293,7 +293,8 @@ async fn fallback_calls_are_marked_in_records() {
     });
     let c = MeteredClient::new(mock, Mode::Live, prices())
         .with_sink(sink.clone())
-        .with_target_hint(|_| Some((Provider::OpenAi, "m1".into())));
+        .with_target_hint(|_| Some((Provider::OpenAi, "m1".into())))
+        .with_fallback_hint(|_| Some((Provider::Anthropic, "m2".into())));
     c.complete(LlmRequest::new(Tier::Chief).user("a"))
         .await
         .unwrap();
@@ -307,6 +308,8 @@ async fn fallback_calls_are_marked_in_records() {
             primary_provider: Some(Provider::OpenAi),
             primary_model: Some("m1".into()),
             primary_error: "timeout",
+            fallback_provider: Some(Provider::Anthropic),
+            fallback_model: Some("m2".into()),
             fallback_error: None,
         })
     );
@@ -317,4 +320,7 @@ async fn fallback_calls_are_marked_in_records() {
         (n.primary_error, n.fallback_error),
         ("server", Some("auth"))
     );
+    assert_eq!(n.fallback_provider, Some(Provider::Anthropic));
+    assert_eq!(n.fallback_model.as_ref().map(|m| m.as_str()), Some("m2"));
+    assert_eq!(c.meter().snapshot().total.fallback_calls, 2);
 }

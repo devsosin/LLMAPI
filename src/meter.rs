@@ -62,6 +62,10 @@ pub struct FallbackNote {
     pub primary_model: Option<ModelId>,
     /// [`LlmError::kind`] of the primary failure (what a circuit breaker counts).
     pub primary_error: &'static str,
+    /// The fallback target. When it answered, the record's `provider`/`model`; when both failed,
+    /// from [`MeteredClient::with_fallback_hint`] (`None` without a hint).
+    pub fallback_provider: Option<Provider>,
+    pub fallback_model: Option<ModelId>,
     /// [`LlmError::kind`] of the fallback failure; `None` when the fallback answered.
     pub fallback_error: Option<&'static str>,
 }
@@ -76,6 +80,8 @@ pub trait Meter: Send + Sync {
 pub struct Totals {
     pub calls: u64,
     pub errors: u64,
+    /// Calls that went to the fallback (answered or not), including both-failed calls.
+    pub fallback_calls: u64,
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub cached_input_tokens: u64,
@@ -95,6 +101,9 @@ impl Totals {
         self.calls += 1;
         if r.outcome != Outcome::Ok {
             self.errors += 1;
+        }
+        if r.fallback.is_some() {
+            self.fallback_calls += 1;
         }
         self.input_tokens += u64::from(r.usage.input_tokens);
         self.output_tokens += u64::from(r.usage.output_tokens);
@@ -178,6 +187,7 @@ pub struct MeteredClient<C> {
     memory: Arc<MemoryMeter>,
     sinks: Vec<Arc<dyn Meter>>,
     hint: Option<TargetHint>,
+    fallback_hint: Option<TargetHint>,
 }
 
 impl<C: LlmClient> MeteredClient<C> {
@@ -190,6 +200,7 @@ impl<C: LlmClient> MeteredClient<C> {
             memory: Arc::new(MemoryMeter::new()),
             sinks: Vec::new(),
             hint: None,
+            fallback_hint: None,
         }
     }
 
@@ -206,6 +217,16 @@ impl<C: LlmClient> MeteredClient<C> {
         hint: impl Fn(Tier) -> Option<(Provider, ModelId)> + Send + Sync + 'static,
     ) -> Self {
         self.hint = Some(Arc::new(hint));
+        self
+    }
+
+    /// Tells the wrapper which fallback a tier has, so a both-failed call records the fallback
+    /// target too. `Router::configured_fallback` fits.
+    pub fn with_fallback_hint(
+        mut self,
+        hint: impl Fn(Tier) -> Option<(Provider, ModelId)> + Send + Sync + 'static,
+    ) -> Self {
+        self.fallback_hint = Some(Arc::new(hint));
         self
     }
 
@@ -257,6 +278,8 @@ impl<C: LlmClient> LlmClient for MeteredClient<C> {
                         primary_provider: Some(f.primary_provider),
                         primary_model: Some(f.primary_model.clone()),
                         primary_error: f.primary_error.kind(),
+                        fallback_provider: Some(r.provider),
+                        fallback_model: Some(r.model.clone()),
                         fallback_error: None,
                     }),
                 }
@@ -266,12 +289,17 @@ impl<C: LlmClient> LlmClient for MeteredClient<C> {
                 let provider = target.as_ref().map(|t| t.0);
                 let model = target.map(|t| t.1);
                 let fallback = match e {
-                    LlmError::FallbackFailed { primary, fallback } => Some(FallbackNote {
-                        primary_provider: provider,
-                        primary_model: model.clone(),
-                        primary_error: primary.kind(),
-                        fallback_error: Some(fallback.kind()),
-                    }),
+                    LlmError::FallbackFailed { primary, fallback } => {
+                        let fb = self.fallback_hint.as_ref().and_then(|h| h(tier));
+                        Some(FallbackNote {
+                            primary_provider: provider,
+                            primary_model: model.clone(),
+                            primary_error: primary.kind(),
+                            fallback_provider: fb.as_ref().map(|t| t.0),
+                            fallback_model: fb.map(|t| t.1),
+                            fallback_error: Some(fallback.kind()),
+                        })
+                    }
                     _ => None,
                 };
                 UsageRecord {

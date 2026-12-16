@@ -13,8 +13,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    FinishReason, LlmClient, LlmError, LlmRequest, LlmResponse, ModelId, Provider, Tier, Usage,
-    hash::request_key,
+    FallbackInfo, FinishReason, LlmClient, LlmError, LlmRequest, LlmResponse, ModelId, Provider,
+    Tier, Usage, hash::request_key,
 };
 
 /// What a [`RecordReplayClient`] does with a request.
@@ -156,6 +156,17 @@ struct Meta {
     provider: Provider,
     model: ModelId,
     prompt_version: Option<String>,
+    /// Set when the recorded answer came from the tier's fallback. Absent in older snapshots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fallback: Option<StoredFallback>,
+}
+
+/// Only the error class is kept (no provider message); replay rebuilds a placeholder error.
+#[derive(Serialize, Deserialize)]
+struct StoredFallback {
+    primary_provider: Provider,
+    primary_model: ModelId,
+    primary_error_kind: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -197,8 +208,30 @@ impl Snapshot {
                 _ => FinishReason::Other,
             },
             prompt_version: req.prompt_version.clone(),
-            fallback: None,
+            fallback: self.meta.fallback.map(|f| FallbackInfo {
+                primary_provider: f.primary_provider,
+                primary_model: f.primary_model,
+                primary_error: error_of_kind(&f.primary_error_kind),
+            }),
         }
+    }
+}
+
+/// Rebuilds an error of the stored class with a placeholder message.
+fn error_of_kind(kind: &str) -> LlmError {
+    let m = || "recorded fallback reason".to_owned();
+    match kind {
+        "auth" => LlmError::Auth(m()),
+        "rate_limited" => LlmError::RateLimited { retry_after: None },
+        "timeout" => LlmError::Timeout,
+        "invalid_request" => LlmError::InvalidRequest(m()),
+        "refused" => LlmError::Refused(m()),
+        "filtered" => LlmError::Filtered(m()),
+        "server" => LlmError::Server(m()),
+        "parse" => LlmError::Parse(m()),
+        "network" => LlmError::Network(m()),
+        "config" => LlmError::Config(m()),
+        _ => LlmError::Unavailable(m()),
     }
 }
 
@@ -234,6 +267,11 @@ fn save(path: &Path, key: &str, resp: &LlmResponse) -> Result<(), LlmError> {
             provider: resp.provider,
             model: resp.model.clone(),
             prompt_version: resp.prompt_version.clone(),
+            fallback: resp.fallback.as_ref().map(|f| StoredFallback {
+                primary_provider: f.primary_provider,
+                primary_model: f.primary_model.clone(),
+                primary_error_kind: f.primary_error.kind().to_owned(),
+            }),
         },
         response: Stored {
             text: resp.text.clone(),

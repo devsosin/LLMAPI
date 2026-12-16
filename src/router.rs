@@ -130,6 +130,12 @@ impl Router {
             .map(|t| (t.provider, t.model.clone()))
     }
 
+    /// Fallback provider and model the config names for `tier`, whether or not a key is present.
+    pub fn configured_fallback(&self, tier: Tier) -> Option<(Provider, ModelId)> {
+        let f = self.config.tiers.get(&tier)?.fallback.as_ref()?;
+        Some((f.provider, f.model.clone()))
+    }
+
     pub fn is_available(&self, tier: Tier) -> bool {
         matches!(self.status(tier), TierStatus::Available { .. })
     }
