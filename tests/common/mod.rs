@@ -13,6 +13,8 @@ use tokio::{
     net::TcpListener,
 };
 
+type ErrCheck = fn(&LlmError) -> bool;
+
 pub const FAKE_KEY: &str = "test-key-not-a-secret-123";
 pub const PROMPT: &str = "PROMPT-MARKER-xyz";
 
@@ -193,7 +195,7 @@ impl<F: Fn(&str) -> Arc<dyn LlmClient>> Conformance<F> {
 
     async fn status_mapping(&self) {
         let err = r#"{"error":{"message":"provider says no"}}"#;
-        let cases: Vec<(Reply, fn(&LlmError) -> bool)> = vec![
+        let cases: Vec<(Reply, ErrCheck)> = vec![
             (Reply::json(401, err), |e| matches!(e, LlmError::Auth(_))),
             (Reply::json(403, err), |e| matches!(e, LlmError::Auth(_))),
             (

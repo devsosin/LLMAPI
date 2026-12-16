@@ -11,6 +11,7 @@
 mod client;
 mod error;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "gemini"))]
+#[allow(dead_code)] // each adapter feature uses a subset
 mod http;
 mod key;
 mod mock;
