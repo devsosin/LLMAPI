@@ -7,7 +7,6 @@ License: MIT.
 ## Status
 
 - `v0.1.x` is usable: core API (`LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`), the OpenAI Responses (`openai`), Claude (`anthropic`) and Gemini (`gemini`) adapters, the tier `Router`, metering (`MeteredClient`), `RecordReplayClient` and `MockClient`.
-- The old pre-0.1 API lives under `llmapi::legacy` and is deprecated.
 
 ## Install (git tag)
 

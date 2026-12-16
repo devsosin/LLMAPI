@@ -105,18 +105,10 @@ fn tokens(chars: usize) -> u32 {
 }
 
 fn answer(text: String, usage: Usage) -> LlmResponse {
-    LlmResponse {
-        text,
-        usage,
-        latency: Duration::ZERO,
-        tier: crate::Tier::Npc,
-        provider: Provider::OpenAi,
-        model: ModelId::new("mock"),
-        response_id: None,
-        finish_reason: FinishReason::Stop,
-        prompt_version: None,
-        fallback: None,
-    }
+    let mut r = LlmResponse::parsed(Provider::OpenAi, text, usage, None, FinishReason::Stop);
+    r.tier = crate::Tier::Npc;
+    r.model = ModelId::new("mock");
+    r
 }
 
 #[async_trait::async_trait]

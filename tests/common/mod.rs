@@ -4,7 +4,7 @@
 
 use std::{
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use llmapi::{LlmClient, LlmError, LlmRequest, Tier};
@@ -242,6 +242,28 @@ impl<F: Fn(&str) -> Arc<dyn LlmClient>> Conformance<F> {
             .expect_err("timeout");
         assert_eq!(e, LlmError::Timeout);
         assert!(e.is_retryable());
+
+        // An absolute deadline cuts the call the same way, even with a long `timeout`.
+        let s3 = MockServer::start(vec![
+            Reply::json(200, &self.ok_body).delay(Duration::from_millis(600)),
+        ])
+        .await;
+        let c3 = (self.make)(&s3.url);
+        let e = c3
+            .complete(
+                request()
+                    .timeout(Duration::from_secs(30))
+                    .deadline(Instant::now() + Duration::from_millis(100)),
+            )
+            .await
+            .expect_err("deadline");
+        assert_eq!(e, LlmError::Timeout);
+        // A deadline that has passed fails at once.
+        let e = c3
+            .complete(request().deadline(Instant::now()))
+            .await
+            .expect_err("passed deadline");
+        assert_eq!(e, LlmError::Timeout);
 
         // Dropping the future (cancel) must not poison the client.
         let s2 = MockServer::start(vec![
