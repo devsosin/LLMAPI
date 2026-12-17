@@ -1,6 +1,8 @@
 # Example tier routing. No key values here: only the NAMES of environment variables.
 # Override per tier with LLM_<TIER>_PROVIDER / _MODEL / _THINKING / _MAX_OUTPUT_TOKENS /
-# _TIMEOUT_SECS / _FALLBACK_PROVIDER / _FALLBACK_MODEL (TIER = WORLD, CHIEF, NPC).
+# _THINKING_MODE / _TIMEOUT_SECS / _FALLBACK_PROVIDER / _FALLBACK_MODEL (TIER = WORLD, CHIEF, NPC).
+# thinking_mode = "level" (default: Anthropic adaptive+effort, Gemini 3+ thinkingLevel) or "budget"
+# (Anthropic 4.5 and earlier, Gemini 2.5 thinkingBudget); a fallback entry takes its own thinking_mode.
 # Model names age fast: check the provider docs and set them here, not in code.
 
 [tiers.world]            # frontier model: world-level decisions

@@ -52,7 +52,7 @@ pub use models::TierModels;
 pub use openai::OpenAiClient;
 pub use price::{ModelPrice, PriceTable};
 pub use replay::{RecordReplayClient, ReplayMode};
-pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking};
+pub use request::{JsonSchema, LlmRequest, Message, Role, Thinking, ThinkingMode};
 pub use response::{FallbackInfo, FinishReason, LlmResponse, Usage};
 pub use router::{Router, TierStatus};
 pub use types::{ModelId, Provider, Tier};

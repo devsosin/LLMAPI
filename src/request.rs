@@ -28,6 +28,23 @@ pub enum Thinking {
     High,
 }
 
+/// How [`Thinking`] is expressed to the provider. Which one a model accepts depends on the
+/// model, so it is configured, never guessed from the model name.
+///
+/// - `Level` (default): named level. Anthropic `thinking: {type: adaptive}` + `output_config.effort`
+///   (Claude 4.6+; 4.7 and later reject `Budget`), Gemini `thinkingConfig.thinkingLevel` (Gemini 3+).
+/// - `Budget`: token budget. Anthropic `thinking: {type: enabled, budget_tokens}` (Claude 4.5 and
+///   earlier reject `Level`), Gemini `thinkingConfig.thinkingBudget` (2.5 series).
+///
+/// OpenAI always uses `reasoning.effort` and ignores this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThinkingMode {
+    #[default]
+    Level,
+    Budget,
+}
+
 /// JSON Schema the answer must follow (structured output).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsonSchema {

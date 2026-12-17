@@ -49,6 +49,18 @@ if !router.is_available(Tier::World) { /* run that tier as AI_MODE=off */ }
 let client: Arc<dyn LlmClient> = Arc::new(router);
 ```
 
+### Thinking (`Thinking` + `ThinkingMode`)
+
+`Thinking::{Minimal, Low, Medium, High}` is provider-neutral; the model generation decides how it is sent, so it is configured (`thinking_mode` per tier, in the file or `LLM_<TIER>_THINKING_MODE`; the fallback entry has its own), never guessed from the model name:
+
+| Provider | `level` (default) | `budget` |
+|---|---|---|
+| OpenAI | `reasoning.effort` (mode ignored) | same |
+| Anthropic | `thinking: {type: adaptive}` + `output_config.effort` (`Minimal`/`Low` → `low`); Claude 4.6+ | `thinking: {type: enabled, budget_tokens}` 1024/2048/4096/8192; Claude 4.5 and earlier (4.7+ answer 400) |
+| Gemini | `thinkingConfig.thinkingLevel` `MINIMAL`..`HIGH` (Gemini 3+; supported levels differ per model) | `thinkingConfig.thinkingBudget` 512/2048/8192/16384 (2.5 series) |
+
+A level or mode the model does not accept comes back as `InvalidRequest`. Direct clients: `AnthropicClient::with_thinking_mode` / `with_tier_thinking_mode` (same on `GeminiClient`). Anthropic reports thinking tokens in `usage.output_tokens_details.thinking_tokens`, which fills `Usage.reasoning_tokens`.
+
 ### Metering (`MeteredClient`)
 
 `MeteredClient::new(router, Mode::Live, prices)` wraps any `LlmClient` and records one `UsageRecord` per call (tier, provider, model, prompt version and prompt *hash*, tokens, `cost_micro_usd`, latency, outcome, mode), including failed and timed-out calls. Prices come from a `PriceTable` file (`llmapi.prices.example.toml`, micro-USD per million tokens, `as_of` date); a model without a price gets cost `None` and `unpriced_calls` is counted. Replay and mock calls cost 0 and report `estimated_live_cost_micro_usd`. `client.meter().snapshot()` returns totals per tier, model, UTC day and UTC month (also per tier × day/month); `with_sink(Arc<dyn Meter>)` forwards every record to the server's DB or log.

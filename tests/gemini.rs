@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use common::{Conformance, FAKE_KEY, MockServer, Reply, request};
 use llmapi::{
-    ApiKey, FinishReason, GeminiClient, JsonSchema, LlmClient, LlmError, Provider, Thinking, Tier,
-    TierModels,
+    ApiKey, FinishReason, GeminiClient, JsonSchema, LlmClient, LlmError, Provider, Thinking,
+    ThinkingMode, Tier, TierModels,
 };
 use serde_json::json;
 
@@ -89,4 +89,31 @@ async fn live_call() {
         .await
         .expect("live");
     assert!(!r.text.is_empty());
+}
+
+#[tokio::test]
+async fn budget_mode_sends_thinking_budget_not_level_and_tier_override_wins() {
+    let s = MockServer::start(vec![Reply::json(200, OK), Reply::json(200, OK)]).await;
+    let c = client(&s.url)
+        .with_thinking_mode(ThinkingMode::Budget)
+        .with_tier_thinking_mode(Tier::Chief, ThinkingMode::Level);
+    c.complete(request().thinking(Thinking::Medium))
+        .await
+        .expect("world");
+    c.complete(
+        llmapi::LlmRequest::new(Tier::Chief)
+            .user("hi")
+            .thinking(Thinking::High),
+    )
+    .await
+    .expect("chief");
+    let recs = s.requests();
+    let world = recs[0].json();
+    let tc = &world["generationConfig"]["thinkingConfig"];
+    assert_eq!(tc["thinkingBudget"], 8192);
+    assert!(tc["thinkingLevel"].is_null());
+    let chief = recs[1].json();
+    let tc = &chief["generationConfig"]["thinkingConfig"];
+    assert_eq!(tc["thinkingLevel"], "HIGH");
+    assert!(tc["thinkingBudget"].is_null());
 }

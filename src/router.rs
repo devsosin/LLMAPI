@@ -55,11 +55,14 @@ impl Router {
         let mut clients: HashMap<Provider, ClientResult> = HashMap::new();
         for provider in [Provider::OpenAi, Provider::Gemini, Provider::Anthropic] {
             let mut models = crate::TierModels::new();
+            let mut modes: Vec<(Tier, crate::ThinkingMode)> = Vec::new();
             for (tier, t) in &config.tiers {
                 if t.provider == provider {
                     models = models.with(*tier, t.model.clone());
+                    modes.push((*tier, t.thinking_mode));
                 } else if let Some(fb) = t.fallback.as_ref().filter(|f| f.provider == provider) {
                     models = models.with(*tier, fb.model.clone());
+                    modes.push((*tier, fb.thinking_mode));
                 }
             }
             if models == crate::TierModels::new() {
@@ -68,7 +71,9 @@ impl Router {
             let pc = config.providers.get(&provider).cloned().unwrap_or_default();
             let var = pc.api_key_env.as_deref().unwrap_or(provider.env_var());
             let result = match lookup(var).filter(|v| !v.trim().is_empty()) {
-                Some(v) => build_adapter(provider, crate::ApiKey::new(v), models, pc.base_url),
+                Some(v) => {
+                    build_adapter(provider, crate::ApiKey::new(v), models, modes, pc.base_url)
+                }
                 None => Err(format!("environment variable {var} is not set")),
             };
             clients.insert(provider, result);
@@ -220,6 +225,7 @@ fn build_adapter(
     provider: Provider,
     key: crate::ApiKey,
     models: crate::TierModels,
+    modes: Vec<(Tier, crate::ThinkingMode)>,
     base_url: Option<String>,
 ) -> ClientResult {
     match provider {
@@ -234,6 +240,9 @@ fn build_adapter(
         #[cfg(feature = "gemini")]
         Provider::Gemini => {
             let mut c = crate::GeminiClient::new(key, models);
+            for (tier, mode) in modes {
+                c = c.with_tier_thinking_mode(tier, mode);
+            }
             if let Some(u) = base_url {
                 c = c.with_base_url(&u);
             }
@@ -242,6 +251,9 @@ fn build_adapter(
         #[cfg(feature = "anthropic")]
         Provider::Anthropic => {
             let mut c = crate::AnthropicClient::new(key, models);
+            for (tier, mode) in modes {
+                c = c.with_tier_thinking_mode(tier, mode);
+            }
             if let Some(u) = base_url {
                 c = c.with_base_url(&u);
             }
