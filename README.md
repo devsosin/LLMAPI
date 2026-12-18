@@ -6,15 +6,15 @@ License: MIT.
 
 ## Status
 
-- `v0.1.x` is usable: core API (`LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`), the OpenAI Responses (`openai`), Claude (`anthropic`) and Gemini (`gemini`) adapters, the tier `Router`, metering (`MeteredClient`), `RecordReplayClient` and `MockClient`.
+- `v0.3.x` is usable: core API (`LlmClient`, `LlmRequest`, `LlmResponse`, `Usage`, `LlmError`), the OpenAI Responses (`openai`), Claude (`anthropic`) and Gemini (`gemini`) adapters, the tier `Router`, metering (`MeteredClient`), `RecordReplayClient` and `MockClient`.
 
 ## Install (git tag)
 
 ```toml
-llmapi = { git = "https://github.com/devsosin/LLMAPI", tag = "v0.1.0", default-features = false, features = ["openai", "gemini", "anthropic"] }
+llmapi = { git = "https://github.com/devsosin/LLMAPI", tag = "v0.3.1", default-features = false, features = ["openai", "gemini", "anthropic"] }
 ```
 
-Pin the latest `v0.1.x` tag; see `CHANGELOG.md` for what each tag changes.
+Pin the latest `v0.3.x` tag; see `CHANGELOG.md` for what each tag changes.
 
 ## Usage
 
@@ -100,4 +100,4 @@ Live-call tests are `#[ignore]` and run by hand (record runs only).
 ## Versioning
 
 - `0.x`: a public API change bumps the minor version. Consumers pin a git tag; upgrading is one tag change.
-- `v0.1.0` was the first version the server consumes (adapters, tier router, metering, replay). Changes per tag are listed in `CHANGELOG.md`.
+- `v0.1.0` was the first version the server consumes; `v0.3.0` adds fallback records, absolute `deadline`, cache-write pricing and removes `llmapi::legacy`. Changes per tag are listed in `CHANGELOG.md`.
