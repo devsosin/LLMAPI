@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- README: install snippet and status now point at v0.3.0.
+
 ## v0.3.0
 
 - Fallback records (#28): `FallbackNote.fallback_provider`/`fallback_model` (the answering fallback, or from `MeteredClient::with_fallback_hint` when both failed; `Router::configured_fallback` fits), `Totals.fallback_calls`, and replay snapshots keep the fallback info (primary provider, model, error kind; older snapshots still load). New public fields: minor bump.
