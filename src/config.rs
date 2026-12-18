@@ -6,13 +6,16 @@ use std::{collections::HashMap, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{LlmError, ModelId, Provider, Thinking, Tier};
+use crate::{LlmError, ModelId, Provider, Thinking, ThinkingMode, Tier};
 
 /// Backup target used when the primary provider fails with a retryable or auth error.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FallbackConfig {
     pub provider: Provider,
     pub model: ModelId,
+    /// How `thinking` is sent to the fallback model (default `Level`).
+    #[serde(default)]
+    pub thinking_mode: ThinkingMode,
 }
 
 /// Settings of one tier. `thinking`, `max_output_tokens` and `timeout_secs` are defaults
@@ -23,6 +26,9 @@ pub struct TierConfig {
     pub model: ModelId,
     #[serde(default)]
     pub thinking: Option<Thinking>,
+    /// How `thinking` is sent to this tier's model: `level` (default) or `budget`.
+    #[serde(default)]
+    pub thinking_mode: ThinkingMode,
     #[serde(default)]
     pub max_output_tokens: Option<u32>,
     #[serde(default)]
@@ -37,6 +43,7 @@ impl TierConfig {
             provider,
             model: model.into(),
             thinking: None,
+            thinking_mode: ThinkingMode::default(),
             max_output_tokens: None,
             timeout_secs: None,
             fallback: None,
@@ -95,7 +102,7 @@ impl RouterConfig {
     }
 
     /// Applies overrides from variables named `LLM_<TIER>_<FIELD>` (e.g. `LLM_WORLD_PROVIDER`,
-    /// `LLM_NPC_MODEL`). Fields: `PROVIDER`, `MODEL`, `THINKING`, `MAX_OUTPUT_TOKENS`,
+    /// `LLM_NPC_MODEL`). Fields: `PROVIDER`, `MODEL`, `THINKING`, `THINKING_MODE`, `MAX_OUTPUT_TOKENS`,
     /// `TIMEOUT_SECS`, `FALLBACK_PROVIDER`, `FALLBACK_MODEL`. `PROVIDER` alone creates the
     /// tier when it is missing (then `MODEL` is required). An empty value is ignored.
     /// `lookup` is usually `|k| std::env::var(k).ok()`.
@@ -146,6 +153,11 @@ impl RouterConfig {
                         .map_err(|_| LlmError::Config(format!("{n}: unknown thinking level")))?,
                 );
             }
+            if let Some((n, v)) = get(tier, "THINKING_MODE") {
+                cfg.thinking_mode =
+                    serde_json::from_value(serde_json::Value::String(v.to_lowercase()))
+                        .map_err(|_| LlmError::Config(format!("{n}: expected level or budget")))?;
+            }
             if let Some((n, v)) = get(tier, "MAX_OUTPUT_TOKENS") {
                 cfg.max_output_tokens = Some(parse_num(&n, &v)?);
             }
@@ -157,6 +169,7 @@ impl RouterConfig {
                     cfg.fallback = Some(FallbackConfig {
                         provider: p,
                         model: ModelId::new(m),
+                        thinking_mode: ThinkingMode::default(),
                     });
                 }
                 (Some(p), None) => {

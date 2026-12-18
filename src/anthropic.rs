@@ -1,13 +1,16 @@
 //! Anthropic Messages API adapter (`POST /v1/messages`).
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
     ApiKey, FinishReason, LlmClient, LlmError, LlmRequest, LlmResponse, Provider, Role, Thinking,
-    TierModels, Usage,
+    ThinkingMode, Tier, TierModels, Usage,
     http::{DEFAULT_TIMEOUT, Http},
 };
 
@@ -19,13 +22,17 @@ const DEFAULT_MAX_TOKENS: u32 = 16_384;
 const MIN_THINKING_BUDGET: u32 = 1_024;
 
 /// [`LlmClient`] for the Anthropic Messages API. Structured output uses
-/// `output_config.format`, [`Thinking`] maps to extended thinking with a token budget.
+/// `output_config.format`; [`Thinking`] maps per [`ThinkingMode`] (default
+/// `Level` = adaptive thinking + effort; `Budget` for Claude 4.5 and earlier, optionally per tier).
 #[derive(Debug, Clone)]
 pub struct AnthropicClient {
     http: Http,
     key: ApiKey,
     models: TierModels,
     default_max_tokens: u32,
+    api_version: String,
+    mode: ThinkingMode,
+    tier_modes: HashMap<Tier, ThinkingMode>,
 }
 
 impl AnthropicClient {
@@ -35,6 +42,9 @@ impl AnthropicClient {
             key,
             models,
             default_max_tokens: DEFAULT_MAX_TOKENS,
+            api_version: API_VERSION.to_owned(),
+            mode: ThinkingMode::default(),
+            tier_modes: HashMap::new(),
         }
     }
 
@@ -58,6 +68,24 @@ impl AnthropicClient {
         self
     }
 
+    /// Thinking mode for every tier without its own (see [`Self::with_tier_thinking_mode`]).
+    pub fn with_thinking_mode(mut self, mode: ThinkingMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Thinking mode for one tier, for tiers whose models are of different generations.
+    pub fn with_tier_thinking_mode(mut self, tier: Tier, mode: ThinkingMode) -> Self {
+        self.tier_modes.insert(tier, mode);
+        self
+    }
+
+    /// Overrides the `anthropic-version` header (default `2023-06-01`).
+    pub fn with_api_version(mut self, version: &str) -> Self {
+        self.api_version = version.to_owned();
+        self
+    }
+
     /// `max_tokens` sent when a request has no `max_output_tokens`.
     pub fn with_default_max_tokens(mut self, n: u32) -> Self {
         self.default_max_tokens = n;
@@ -69,7 +97,8 @@ impl AnthropicClient {
 impl LlmClient for AnthropicClient {
     async fn complete(&self, req: LlmRequest) -> Result<LlmResponse, LlmError> {
         let model = self.models.require(req.tier)?.clone();
-        let body = build_body(model.as_str(), &req, self.default_max_tokens)?;
+        let mode = self.tier_modes.get(&req.tier).copied().unwrap_or(self.mode);
+        let body = build_body(model.as_str(), &req, self.default_max_tokens, mode)?;
         let started = Instant::now();
         let text = self
             .http
@@ -77,7 +106,7 @@ impl LlmClient for AnthropicClient {
                 "/v1/messages",
                 &[
                     ("x-api-key", self.key.expose()),
-                    ("anthropic-version", API_VERSION),
+                    ("anthropic-version", self.api_version.as_str()),
                 ],
                 &body,
                 req.effective_timeout(),
@@ -92,7 +121,12 @@ impl LlmClient for AnthropicClient {
     }
 }
 
-fn build_body(model: &str, req: &LlmRequest, default_max: u32) -> Result<Value, LlmError> {
+fn build_body(
+    model: &str,
+    req: &LlmRequest,
+    default_max: u32,
+    mode: ThinkingMode,
+) -> Result<Value, LlmError> {
     let max_tokens = req.max_output_tokens.unwrap_or(default_max);
     let messages: Vec<Value> = req
         .messages
@@ -109,24 +143,44 @@ fn build_body(model: &str, req: &LlmRequest, default_max: u32) -> Result<Value, 
     if let Some(system) = &req.system {
         body["system"] = json!(system);
     }
+    let mut output_config = serde_json::Map::new();
     if let Some(t) = req.thinking {
-        let want = match t {
-            Thinking::Minimal => 1_024,
-            Thinking::Low => 2_048,
-            Thinking::Medium => 4_096,
-            Thinking::High => 8_192,
-        };
-        // the budget must stay below max_tokens
-        let budget = want.min(max_tokens.saturating_sub(1));
-        if budget < MIN_THINKING_BUDGET {
-            return Err(LlmError::InvalidRequest(format!(
-                "max_output_tokens {max_tokens} is too small for extended thinking (needs > {MIN_THINKING_BUDGET})"
-            )));
+        match mode {
+            ThinkingMode::Level => {
+                body["thinking"] = json!({"type": "adaptive"});
+                let effort = match t {
+                    Thinking::Minimal | Thinking::Low => "low",
+                    Thinking::Medium => "medium",
+                    Thinking::High => "high",
+                };
+                output_config.insert("effort".into(), json!(effort));
+            }
+            ThinkingMode::Budget => {
+                let want = match t {
+                    Thinking::Minimal => 1_024,
+                    Thinking::Low => 2_048,
+                    Thinking::Medium => 4_096,
+                    Thinking::High => 8_192,
+                };
+                // the budget must stay below max_tokens
+                let budget = want.min(max_tokens.saturating_sub(1));
+                if budget < MIN_THINKING_BUDGET {
+                    return Err(LlmError::InvalidRequest(format!(
+                        "max_output_tokens {max_tokens} is too small for extended thinking (needs > {MIN_THINKING_BUDGET})"
+                    )));
+                }
+                body["thinking"] = json!({"type": "enabled", "budget_tokens": budget});
+            }
         }
-        body["thinking"] = json!({"type": "enabled", "budget_tokens": budget});
     }
     if let Some(s) = &req.json_schema {
-        body["output_config"] = json!({"format": {"type": "json_schema", "schema": s.schema}});
+        output_config.insert(
+            "format".into(),
+            json!({"type": "json_schema", "schema": s.schema}),
+        );
+    }
+    if !output_config.is_empty() {
+        body["output_config"] = Value::Object(output_config);
     }
     Ok(body)
 }
@@ -138,6 +192,12 @@ struct RawResponse {
     content: Vec<RawBlock>,
     stop_reason: Option<String>,
     usage: Option<RawUsage>,
+}
+
+#[derive(Deserialize)]
+struct RawOutputDetails {
+    #[serde(default)]
+    thinking_tokens: u32,
 }
 
 #[derive(Deserialize)]
@@ -157,6 +217,7 @@ struct RawUsage {
     cache_creation_input_tokens: u32,
     #[serde(default)]
     cache_read_input_tokens: u32,
+    output_tokens_details: Option<RawOutputDetails>,
 }
 
 /// Parses a Messages body. The caller adds tier, model and latency.
@@ -176,7 +237,9 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
     }
     let finish_reason = match stop {
         Some("end_turn" | "stop_sequence") | None => FinishReason::Stop,
-        Some("max_tokens") => FinishReason::MaxTokens,
+        // `model_context_window_exceeded`: the answer was cut by the context window
+        Some("max_tokens" | "model_context_window_exceeded") => FinishReason::MaxTokens,
+        // `tool_use`, `pause_turn`, and values added later
         Some(_) => FinishReason::Other,
     };
     if text.is_empty() && finish_reason != FinishReason::MaxTokens {
@@ -193,7 +256,11 @@ fn parse_response(body: &str) -> Result<LlmResponse, LlmError> {
                 .saturating_add(u.cache_creation_input_tokens),
             output_tokens: u.output_tokens,
             cached_input_tokens: u.cache_read_input_tokens,
-            reasoning_tokens: 0,
+            // `output_tokens` already includes thinking; `thinking_tokens` is its breakdown
+            reasoning_tokens: u
+                .output_tokens_details
+                .map_or(0, |d| d.thinking_tokens)
+                .min(u.output_tokens),
             cache_write_tokens: u.cache_creation_input_tokens,
         })
         .unwrap_or_default();
@@ -224,7 +291,7 @@ mod tests {
                 input_tokens: 130,
                 output_tokens: 50,
                 cached_input_tokens: 80,
-                reasoning_tokens: 0,
+                reasoning_tokens: 12,
                 cache_write_tokens: 30,
             }
         );

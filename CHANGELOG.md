@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- README: install snippet and status now point at v0.3.0.
+## v0.3.1
+
+- `ThinkingMode::{Level, Budget}` (#33): how `Thinking` reaches the provider is now configured per tier (`thinking_mode` in `TierConfig`/`FallbackConfig`, `LLM_<TIER>_THINKING_MODE`, or `with_thinking_mode` / `with_tier_thinking_mode` on `AnthropicClient` and `GeminiClient`). New public fields on `TierConfig` and `FallbackConfig` (serde default `level`; struct-literal construction of `FallbackConfig` needs the new field).
+- Anthropic: the default now sends `thinking: {type: adaptive}` + `output_config.effort` (Claude 4.7 and later reject the former `enabled`+`budget_tokens` with a 400); `ThinkingMode::Budget` keeps the legacy shape for Claude 4.5 and earlier. `usage.output_tokens_details.thinking_tokens` fills `Usage.reasoning_tokens`; `stop_reason` `model_context_window_exceeded` maps to `FinishReason::MaxTokens`, `tool_use`/`pause_turn` to `Other`; `AnthropicClient::with_api_version`.
+- Gemini: `ThinkingMode::Budget` sends `thinkingConfig.thinkingBudget` (2.5 series) instead of `thinkingLevel`.
+- README: thinking mapping table.
+- README: install snippet and status now point at v0.3.1.
 
 ## v0.3.0
 

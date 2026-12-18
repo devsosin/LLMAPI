@@ -1,26 +1,31 @@
 //! Gemini `generateContent` adapter (`POST /v1beta/models/{model}:generateContent`).
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
     ApiKey, FinishReason, LlmClient, LlmError, LlmRequest, LlmResponse, Provider, Role, Thinking,
-    TierModels, Usage,
+    ThinkingMode, Tier, TierModels, Usage,
     http::{DEFAULT_TIMEOUT, Http},
 };
 
 const DEFAULT_BASE_URL: &str = "https://generativelanguage.googleapis.com";
 
 /// [`LlmClient`] for the Gemini API. Structured output uses `responseMimeType` +
-/// `responseJsonSchema`; [`Thinking`] maps to `thinkingConfig.thinkingLevel`
-/// (Gemini 3 and later; older models answer 400, surfaced as `InvalidRequest`).
+/// `responseJsonSchema`; [`Thinking`] maps per [`ThinkingMode`] (default `Level` = `thinkingLevel`, Gemini 3+;
+/// `Budget` = `thinkingBudget` tokens 512 / 2048 / 8192 / 16384 for Minimal..High, the 2.5 series, optionally per tier).
 #[derive(Debug, Clone)]
 pub struct GeminiClient {
     http: Http,
     key: ApiKey,
     models: TierModels,
+    mode: ThinkingMode,
+    tier_modes: HashMap<Tier, ThinkingMode>,
 }
 
 impl GeminiClient {
@@ -29,7 +34,21 @@ impl GeminiClient {
             http: Http::new(DEFAULT_BASE_URL, DEFAULT_TIMEOUT),
             key,
             models,
+            mode: ThinkingMode::default(),
+            tier_modes: HashMap::new(),
         }
+    }
+
+    /// Thinking mode for every tier without its own (see [`Self::with_tier_thinking_mode`]).
+    pub fn with_thinking_mode(mut self, mode: ThinkingMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Thinking mode for one tier, for tiers whose models are of different generations.
+    pub fn with_tier_thinking_mode(mut self, tier: Tier, mode: ThinkingMode) -> Self {
+        self.tier_modes.insert(tier, mode);
+        self
     }
 
     /// Reads `GOOGLE_API_KEY`.
@@ -57,7 +76,8 @@ impl LlmClient for GeminiClient {
         if model.as_str().is_empty() || model.as_str().contains(['/', '?', ':']) {
             return Err(LlmError::Config("invalid Gemini model id".into()));
         }
-        let body = build_body(&req);
+        let mode = self.tier_modes.get(&req.tier).copied().unwrap_or(self.mode);
+        let body = build_body(&req, mode);
         let path = format!("/v1beta/models/{}:generateContent", model.as_str());
         let started = Instant::now();
         let text = self
@@ -78,7 +98,7 @@ impl LlmClient for GeminiClient {
     }
 }
 
-fn build_body(req: &LlmRequest) -> Value {
+fn build_body(req: &LlmRequest, mode: ThinkingMode) -> Value {
     let contents: Vec<Value> = req
         .messages
         .iter()
@@ -103,13 +123,27 @@ fn build_body(req: &LlmRequest) -> Value {
         cfg.insert("responseJsonSchema".into(), s.schema.clone());
     }
     if let Some(t) = req.thinking {
-        let level = match t {
-            Thinking::Minimal => "MINIMAL",
-            Thinking::Low => "LOW",
-            Thinking::Medium => "MEDIUM",
-            Thinking::High => "HIGH",
+        let thinking = match mode {
+            ThinkingMode::Level => {
+                let level = match t {
+                    Thinking::Minimal => "MINIMAL",
+                    Thinking::Low => "LOW",
+                    Thinking::Medium => "MEDIUM",
+                    Thinking::High => "HIGH",
+                };
+                json!({"thinkingLevel": level})
+            }
+            ThinkingMode::Budget => {
+                let budget = match t {
+                    Thinking::Minimal => 512,
+                    Thinking::Low => 2_048,
+                    Thinking::Medium => 8_192,
+                    Thinking::High => 16_384,
+                };
+                json!({"thinkingBudget": budget})
+            }
         };
-        cfg.insert("thinkingConfig".into(), json!({"thinkingLevel": level}));
+        cfg.insert("thinkingConfig".into(), thinking);
     }
     if !cfg.is_empty() {
         body["generationConfig"] = Value::Object(cfg);
